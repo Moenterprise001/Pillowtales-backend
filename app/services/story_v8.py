@@ -45,12 +45,49 @@ def v8e_enabled() -> bool:
     return v8d_enabled() and Q.bedtime_switch_on("BEDTIME_V8E")
 
 
+V8F_BUILD = "bedtime_v8f=20261128"
+V8F_RUBRIC = "v8f-20261128"
+
+
+def v8f_enabled() -> bool:
+    """v8f (28 Nov 2026): the last page is a payoff, not a quiet sit-and-watch. Builds on v8e.
+    Locked on for servers; only the offline tests can switch it off (BEDTIME_V8F=0 gives back v8e exactly)."""
+    return v8e_enabled() and Q.bedtime_switch_on("BEDTIME_V8F")
+
+
 def current_build() -> str:
+    if v8f_enabled():
+        return V8F_BUILD
     return V8E_BUILD if v8e_enabled() else V8D_BUILD if v8d_enabled() else V8C_BUILD
 
 
 def current_rubric() -> str:
+    if v8f_enabled():
+        return V8F_RUBRIC
     return V8E_RUBRIC if v8e_enabled() else V8D_RUBRIC if v8d_enabled() else V8C_RUBRIC
+
+
+# v8f (28 Nov 2026), from the owner ("not sure the ending was fantastic, seems to be short") and a look at the last
+# 10 stories: 7 of 10 ended with the child sitting quietly, sharing a warm treat or watching ("Emily sat beside Gumble
+# in the sunny window. They shared a warm slice..."), and every recent age-8 last page was under its length. The old
+# Page 7 rule offered "a last laugh, a warm image, or the refrain"; the writer nearly always took "a warm image".
+V8F_FINAL_PAGE = (
+    "- Page {final}: the PAYOFF page, and the moment the child will remember. First the happy result the child earned,\n"
+    "  shown with joy. Then ONE LAST DELIGHT, the best moment of the page: a surprise, a last laugh from the sidekick or the\n"
+    "  comic trait, or the callback coming back with a twist. Invent the one that fits THIS story, made from characters\n"
+    "  and things already in it (for example only, never reuse these: a creature comes back to say thank you in its own\n"
+    "  funny way; the sidekick's comic trait goes wrong one last time, happily).\n"
+    "  It happens at the story's own time of day and does not need to be bedtime or sleepy.\n"
+    "- Never end on the child only sitting, resting or watching, or on sharing a snack or warm drink (unless that food\n"
+    "  was the story's big idea). A quiet moment may come after the delight, never instead of it.\n"
+    "- Page {final} is a full page: at least as long as the pages before it."
+)
+V8F_PLAN_FINAL = ("- final_image: the PAYOFF: the reward the child earned plus one last delight (a surprise, a last laugh from the\n"
+                  "  sidekick, or the callback with a twist), at the story's own time of day. Never the child only sitting, resting,\n"
+                  "  watching or sharing a snack.")
+EDITOR_V8F = """- The last page: flag it if it has no last delight (a surprise, a last laugh, a callback with a twist) or ends with the
+  child only sitting, resting, watching or sharing a snack. Fix by adding the delight from things already in the story.
+"""
 
 
 # v8e (22 Nov 2026), from the first live v8d stories: in The Moon Picnic Rocket (age 6) sharing a sandwich "made" a
@@ -468,14 +505,17 @@ def page_map_block(plot_shape: Optional[str], age: Any, pages: Iterable[int]) ->
     return "\n".join(lines)
 
 
+_OLD_FINAL_PAGE = """- Page {final}: the happy result of what the child did, a callback to something from earlier, and a satisfying final
+  moment: a last laugh, a warm image, or the refrain one last time. It happens at the story's own time of day; it does
+  not need to be bedtime or sleepy.
+"""
+
+
 def ending_block(final_page: int = 7) -> str:
     return f"""ENDING:
 - Page {final_page - 1}: the child's own act solves it, and every question raised is answered on the page, including any
   hidden explanation.
-- Page {final_page}: the happy result of what the child did, a callback to something from earlier, and a satisfying final
-  moment: a last laugh, a warm image, or the refrain one last time. It happens at the story's own time of day; it does
-  not need to be bedtime or sleepy.
-- Page {final_page} adds nothing new: no new character, task, place, clue or problem, and no explanation that belongs on Page {final_page - 1}.
+{V8F_FINAL_PAGE.format(final=final_page) + chr(10) if v8f_enabled() else _OLD_FINAL_PAGE.format(final=final_page)}- Page {final_page} adds nothing new: no new character, task, place, clue or problem, and no explanation that belongs on Page {final_page - 1}.
 - The story is complete: no cliffhanger and no "another adventure was waiting". It should be an ending a child loves
   enough to ask for PillowTales again tomorrow.
 - Never end on a summary of feelings ("felt very proud", "was ready for anything") and never explain the lesson.
@@ -708,7 +748,7 @@ PLAN FIELDS (each idea once; {none_ok}):
   solution_planted_page: 1 or 2, where the listener first sees it.
 - childs_decisive_act: what the child does on Page 6 with the solution_key; the child's own idea. {_ACT_BY_BAND[b]}{V8E_SOLUTION_WORKS if v8e_enabled() else ""}
 - callback_detail: a Page 1 detail that returns on Page 7.
-- final_image: the last image: happy and satisfying, at the story's own time of day.
+{V8F_PLAN_FINAL if v8f_enabled() else "- final_image: the last image: happy and satisfying, at the story's own time of day."}
 - threads_to_close: every open question; each is answered in a specific Page 2-6 beat.
 - signature_delight: {_DELIGHT_BY_BAND[b]}, which returns on Page 7.
 - child_flaw: a small, funny, believable flaw that makes the first try fail.
@@ -767,7 +807,8 @@ def plan_spine_block(plan: Optional[dict]) -> str:
                        ("child_flaw", "The child's flaw")):
         if _real(plan.get(key)):
             lines.append(f"- {label}: {plan.get(key)}")
-    lines.append(f"- Callback on Page 7: {plan.get('callback_detail')}; final image: {plan.get('final_image')}")
+    lines.append(f"- Callback on Page 7: {plan.get('callback_detail')}; "
+                 + ("the payoff and last delight: " if v8f_enabled() else "final image: ") + f"{plan.get('final_image')}")
     lines.append(f"- Questions to answer by Page 6, in words the listener hears: {threads}")
     lines.append("- Page beats:")
     return "\n" + "\n".join(lines) + "\n" + beats + "\n"
@@ -939,13 +980,37 @@ SCORE_CRITERIA_V8E = [
 ]
 
 
+SCORE_CRITERIA_V8F = [
+    (key, ("The ending: the happy result of the child's act and ONE LAST DELIGHT on the final page (a surprise, a last laugh, "
+           "or the callback with a twist), complete with no cliffhanger, not sleepy. An ending that just stops, or ends with "
+           "the child only sitting, resting, watching or sharing a snack, scores 7 at most; a last page clearly shorter "
+           "than the others scores 8 at most.") if key == "satisfying_ending" else desc)
+    for key, desc in SCORE_CRITERIA_V8E
+]
+
+
+def final_page_short(text: str, min_words: Any) -> Optional[str]:
+    """v8f: a measured check (no AI). The last page must carry a full payoff, so it may not come in under the age's
+    minimum for a last page (every recent age-8 last page was 81-89 words against a minimum of 90)."""
+    try:
+        need = int(min_words or 0)
+    except (TypeError, ValueError):
+        return None
+    words = len(re.sub(r"\s*(The End|Fin|FIN)\.?\s*$", "", str(text or "").strip()).split())
+    return f"the last page has {words} words; it needs at least {need}" if need and words < need else None
+
+
 def editor_checklist() -> str:
+    if v8f_enabled():
+        return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + EDITOR_V8F + EDITOR_CHECKLIST_V8
     if v8e_enabled():
         return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + EDITOR_CHECKLIST_V8
     return (EDITOR_READ_ALOUD_V8D + EDITOR_CHECKLIST_V8) if v8d_enabled() else EDITOR_CHECKLIST_V8
 
 
 def score_criteria() -> list:
+    if v8f_enabled():
+        return SCORE_CRITERIA_V8F
     if v8e_enabled():
         return SCORE_CRITERIA_V8E
     return SCORE_CRITERIA_V8D if v8d_enabled() else SCORE_CRITERIA_V8

@@ -8837,6 +8837,23 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                     forced.append({"page": n, "problem": "Hard to read aloud: " + issue + ".",
                                    "fix": "Keep the same events but make it easy to read aloud: fewer, shorter sentences, one clear picture, nothing new added."})
                     record.setdefault("read_aloud_pages", []).append(n)
+        if complete and self._v8_applies(request) and _v8mod.v8f_enabled():
+            # v8f: a last page under the age's length can't carry the payoff; send it back with the payoff brief.
+            final_min = self._standard_bedtime_page_budget(request.age, 7, request.storyLanguageCode).get("target_min")
+            short = None if str(request.storyLanguageCode or "en").lower().startswith("ja") else _v8mod.final_page_short(pages[-1], final_min)
+            if short:
+                payoff = ("Make it the payoff page: keep the happy result, then add one last delight (a surprise, a last laugh "
+                          f"from the sidekick, or the callback with a twist) made from things already in the story, so the page has at least {final_min} words. "
+                          "Don't end on the child only sitting, resting, watching or sharing a snack. End with: The End.")
+                existing = next((t for t in forced if t["page"] == expected_pages), None)
+                if existing:
+                    # One clear brief, not two that pull against each other ("nothing new" vs "one last delight").
+                    existing["problem"] += " Also " + short + "."
+                    existing["fix"] = (payoff + " Keep it complete and settled (no new character, place or problem) and easy "
+                                       "to read aloud: short, clear sentences and one clear picture at a time.")
+                else:
+                    forced.append({"page": expected_pages, "problem": "Weak ending: " + short + ".", "fix": payoff})
+                record["short_final_page"] = short
         forced_pages = {t["page"] for t in forced}
         editor_extra = [t for t in targets if t["page"] not in forced_pages]
         targets = sorted(forced + editor_extra[:max(0, _quality.MAX_REWRITE_PAGES + 1 - len(forced))], key=lambda t: t["page"])

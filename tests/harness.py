@@ -155,6 +155,9 @@ def fake_generate(self, prompt, response_schema=None, max_output_tokens=None, th
             pg = list(out["pages"]); i = int(os.environ["FAKE_DRAFT_FAMILY"]) - page_no
             if 0 <= i < len(pg): pg[i] = pg[i] + " She remembered her grandmother's lullaby."
             out = {"pages": pg}
+        if n > 1 and os.environ.get("FAKE_DRAFT_FINAL_SHORT") and len(out["pages"]) == n:
+            pg = list(out["pages"]); pg[-1] = " ".join(pg[-1].split()[:78]).rstrip(",;:.") + ". The End."
+            out = {"pages": pg}
         if n > 1 and os.environ.get("FAKE_DRAFT_LEAK"):
             pg = list(out["pages"]); i = int(os.environ["FAKE_DRAFT_LEAK"]) - page_no
             if 0 <= i < len(pg): pg[i] = pg[i] + " It was a lesson in patience."

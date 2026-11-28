@@ -23,9 +23,10 @@ from harness import *
 from app.services import story_v8 as V8
 
 Q._ALLOW_OLD_VERSIONS = False  # the lock checks Bedtime exactly as a server runs it
+PARITY = [a.split("=", 1) for a in sys.argv if a.startswith("--parity=")]  # tests only: --parity=BEDTIME_V8F=0
 
 GOLDEN = os.path.join(os.path.dirname(__file__), "bedtime_lock_golden.json")
-EXPECTED_BUILD = "bedtime_v8e=20261122"
+EXPECTED_BUILD = "bedtime_v8f=20261128"
 EXPECTED_DRAFT_MODEL = "gemini-3.1-pro-preview"
 CHILDREN = [  # ages 2-12, boy/girl, moral/no moral, comfort, custom theme
     dict(childName="Ana", age=2, theme="animals", moral=""),
@@ -56,6 +57,11 @@ def fingerprints():
 
 
 clear_settings()
+if PARITY:
+    Q._ALLOW_OLD_VERSIONS = True
+    os.environ["BEDTIME_V8"] = "1"
+    for k, v in (p[1].split("=", 1) for p in PARITY):
+        os.environ[k] = v
 bare = fingerprints()
 if "--update" in sys.argv:
     json.dump(bare, open(GOLDEN, "w"), indent=1); print("UPDATED bedtime_lock_golden.json"); sys.exit(0)
@@ -72,7 +78,9 @@ def compare(now, label):
         print(("PASS " if same else "FAIL ") + f"Bedtime prompts unchanged for {key} ({label})")
 
 
-compare(bare, "no settings")
+compare(bare, "no settings" if not PARITY else "parity " + ",".join(p[1] for p in PARITY))
+if PARITY:
+    sys.exit(1 if failures else 0)
 clear_settings()
 for name in Q.BEDTIME_LOCKED_SWITCHES:
     os.environ[name] = "0"

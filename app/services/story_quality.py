@@ -1065,7 +1065,7 @@ def _env_on(name: str, default: str = "1") -> bool:
 # signed-off version: these settings can no longer switch any part of it off, and a backend with no settings at all
 # still runs it. Only the offline tests may unlock the old paths (the test harness sets this; Render cannot).
 BEDTIME_LOCKED_SWITCHES = (
-    "BEDTIME_V8", "BEDTIME_V8D", "BEDTIME_V8E", "BEDTIME_PROMPTS_V5", "BEDTIME_PLAN_CHECK_ENABLED",
+    "BEDTIME_V8", "BEDTIME_V8D", "BEDTIME_V8E", "BEDTIME_V8F", "BEDTIME_PROMPTS_V5", "BEDTIME_PLAN_CHECK_ENABLED",
     "BEDTIME_DRAFT_REVISE", "BEDTIME_STORY_PLAN_ENABLED", "BEDTIME_STORY_SCORE_ENABLED",
 )
 BEDTIME_LOCK_BUILD = "bedtime_locked=20261124"
