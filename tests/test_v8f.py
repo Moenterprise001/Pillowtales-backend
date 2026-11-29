@@ -23,7 +23,7 @@ def run(**kw):
     return [p for k, p in CALLS], CALLS[:], traces
 
 # labels
-check(V8.current_build() == "bedtime_v8f=20261128", "version label is bedtime_v8f=20261128")
+check(V8.current_build() == "bedtime_v8f=20261129", "version label is bedtime_v8f=20261129")
 check(V8.current_rubric() == "v8f-20261128", "rubric is v8f-20261128")
 
 # the brief
@@ -48,7 +48,10 @@ check(V8.final_page_short("", None) is None and V8.final_page_short(txt(10), 0) 
 # prompts in a real run
 prompts, calls, _ = run(childName="Zoe", age=8, theme="space", moral="kindness")
 plan = next(p for k, p in calls if k == "plan")
-check("the PAYOFF: the reward the child earned plus one last delight" in plan, "the planner plans the payoff, not a 'final image'")
+check("written as the actual moment, not a picture" in plan and "never a description of a scene" in plan, "the planner names the actual last laugh or twist, not a scene")
+check("never reuse it" in plan, "the planner's example is a form only (never reused)")
+check(any("write exactly that moment" in p for k, p in calls if k == "continuation"), "the page writer is told to land the planned delight")
+check("planned payoff is missing or reduced to a closing line" in V8.editor_checklist(), "the editor checks the planned delight was written")
 check(any("PAYOFF page" in p for k, p in calls if k == "continuation"), "the page writer gets the payoff brief")
 
 # a short last page is sent back with the payoff brief

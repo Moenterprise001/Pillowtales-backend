@@ -45,7 +45,7 @@ def v8e_enabled() -> bool:
     return v8d_enabled() and Q.bedtime_switch_on("BEDTIME_V8E")
 
 
-V8F_BUILD = "bedtime_v8f=20261128"
+V8F_BUILD = "bedtime_v8f=20261129"  # 29 Nov: the planner names the actual last laugh/twist
 V8F_RUBRIC = "v8f-20261128"
 
 
@@ -80,13 +80,21 @@ V8F_FINAL_PAGE = (
     "  It happens at the story's own time of day and does not need to be bedtime or sleepy.\n"
     "- Never end on the child only sitting, resting or watching, or on sharing a snack or warm drink (unless that food\n"
     "  was the story's big idea). A quiet moment may come after the delight, never instead of it.\n"
-    "- Page {final} is a full page: at least as long as the pages before it."
+    "- Page {final} is a full page: at least as long as the pages before it.\n"
+    "- If the plan names the payoff and last delight, write exactly that moment, and give it room: it is the highlight\n"
+    "  of the page, not a closing line."
 )
-V8F_PLAN_FINAL = ("- final_image: the PAYOFF: the reward the child earned plus one last delight (a surprise, a last laugh from the\n"
-                  "  sidekick, or the callback with a twist), at the story's own time of day. Never the child only sitting, resting,\n"
-                  "  watching or sharing a snack.")
-EDITOR_V8F = """- The last page: flag it if it has no last delight (a surprise, a last laugh, a callback with a twist) or ends with the
-  child only sitting, resting, watching or sharing a snack. Fix by adding the delight from things already in the story.
+# 29 Nov 2026: written as a scene ("Emily wears her badge... Grog swishes his straight tail"), the payoff came out neat
+# but not funny. The planner now names the actual moment, so the writer has a specific joke or surprise to land.
+V8F_PLAN_FINAL = ("- final_image: the PAYOFF, written as the actual moment, not a picture: one or two sentences saying exactly what\n"
+                  "  HAPPENS on the last page that makes the listener laugh or gasp with joy, after the reward the child earned:\n"
+                  "  a surprise, the sidekick's last laugh, or the callback coming back with a twist. Build it from characters and\n"
+                  "  things already in the story, at the story's own time of day. The form, not the content (never reuse it):\n"
+                  "  \"<sidekick> is so relieved that <their comic trait> happens one last time, and <the funny result>.\" Never the\n"
+                  "  child only sitting, resting, watching or sharing a snack, and never a description of a scene.")
+EDITOR_V8F = """- The last page: flag it if it has no last delight (a surprise, a last laugh, a callback with a twist), if the
+  planned payoff is missing or reduced to a closing line, or if it ends with the child only sitting, resting, watching
+  or sharing a snack. Fix by writing the planned delight (or one made from things already in the story).
 """
 
 
