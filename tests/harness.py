@@ -48,7 +48,9 @@ def fake_generate(self, prompt, response_schema=None, max_output_tokens=None, th
     _backup = Q.SLOW_BACKUP_MODEL_CTX.get() if hasattr(Q, "SLOW_BACKUP_MODEL_CTX") else None
     _hint = "page1" if "Write Page 1 only" in prompt else ("continuation" if prompt.startswith("Continue this") else (
         "plan" if prompt.startswith("You are the story editor") and "REVISE THIS PLAN" not in prompt else (
-        "plan_check" if prompt.startswith("You are a strict children's book editor") else "other")))
+        "plan_check" if prompt.startswith("You are a strict children's book editor") else (
+        "editor" if prompt.startswith("You are the senior editor") else (
+        "rewrite" if prompt.startswith("Revise specific pages") else "other")))))
     MODELS_USED.append((_hint, f"backup:{_backup}" if _backup else "primary"))
     _ctx = Q.GEN_CTX.get() if hasattr(Q, "GEN_CTX") else None
     ROLES_USED.append(((_ctx[0] if _ctx else None), _hint, f"backup:{_backup}" if _backup else "primary"))
@@ -71,6 +73,7 @@ def fake_generate(self, prompt, response_schema=None, max_output_tokens=None, th
         CALLS.append(("page1_judge", prompt)); return Resp(json.dumps(out))
     if prompt.startswith("You are the senior editor"):
         targets = [{"page": 4, "problem": "slow middle", "fix": "make her choose"}, {"page": 7, "problem": "crammed", "fix": "settle"}]
+        if os.environ.get("FAKE_EDITOR_P3"): targets = [{"page": 3, "problem": "flat start", "fix": "add a joke"}] + targets
         out = {"pages_to_rewrite": [] if os.environ.get("FAKE_EDITOR_CLEAN") else targets, "overall_notes": ["good draft"]}
         CALLS.append(("editor", prompt)); return Resp(json.dumps(out))
     if prompt.startswith("Revise specific pages"):

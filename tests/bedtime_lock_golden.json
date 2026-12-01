@@ -43,6 +43,7 @@
   "plan:30cdcd1b7c678066",
   "plan_check:fead62f112704d0f",
   "review:af35aead89404800",
+  "rewrite:2079ca2d4fb90ae2",
   "rewrite:53381e1324c75cc4",
   "score:826e083a377c557a"
  ],
@@ -67,12 +68,13 @@
   "plan:d19605c41f05c623",
   "plan_check:f020d025594c1888",
   "plan_revision:afc8bf281f323cd8",
-  "rewrite:139cad4494fc5890"
+  "rewrite:139cad4494fc5890",
+  "rewrite:2151e1c390a8f64f"
  ],
  "Zoe-8": [
   "continuation:edc4a44375c06eef",
   "continuation:f2a9af82b4c2d3a8",
-  "editor:816b6d97b811996e",
+  "editor:21f72e45b414e208",
   "metadata:b6000204459b14bd",
   "page1:782953ea05d7d0e0",
   "page1:b16cffa827c794c1",
@@ -81,13 +83,14 @@
   "plan:6e0df036678c7da5",
   "plan_check:77bf1287da529fe5",
   "review:151e99dea9cce267",
-  "rewrite:59c1ccfb72c4d364",
+  "rewrite:5a07d04569356e22",
+  "rewrite:c9db1c1b988ca0de",
   "score:a383ed700ac56064"
  ],
  "Liam-12": [
   "continuation:03b36f5cdc5f8347",
   "continuation:acc8fe2ac765d245",
-  "editor:6432d4c6808ac58c",
+  "editor:ba826e9dda720c41",
   "metadata:b82245c329106c9e",
   "page1:540898574f34ba32",
   "page1:b45ee2c37dabb3c6",
@@ -96,7 +99,8 @@
   "plan:d2752e8819f538eb",
   "plan_check:62ccaf6a1e3a79e9",
   "review:a73378f60af97305",
-  "rewrite:acc7cdd608f92d18",
+  "rewrite:002b71c5940178f6",
+  "rewrite:4338571f3158f32d",
   "score:dfddc8fc2cb1cf5d"
  ]
 }

@@ -8862,6 +8862,111 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                 expected_pages=expected_pages, generation_error=None,
             )
 
+        # Slow evening: the Page 3 fix, the editor and its page fixes run on the backup model too.
+        edit_backup = self._v8_applies(request) and _quality.slow_evening(request)
+        edit_token = _quality.SLOW_BACKUP_MODEL_CTX.set(_quality.slow_backup_model()) if edit_backup else None
+        if edit_backup:
+            record["editor_model"] = _quality.slow_backup_model()
+        try:
+            # Bedtime (2 Dec 2026): Page 3 goes live as soon as the draft arrives, so a parent reading a short
+            # Page 1-2 (young children) or on a slow evening isn't kept waiting by the editor. It still passes the
+            # instant checks (moral word, invented family, hard to read aloud) first: if one fails, Page 3 gets a
+            # quick fix of its own, then goes live. Once live, Page 3 is never changed.
+            early_page, early_fixed = 0, []
+            if (self._v8_applies(request) and first_new in (2, 3) and len(pages) >= 3 and expected_pages > 3
+                    and not (first_new == 2 and 2 in leaks)):
+                target = self._instant_page_target(request, pages, 3, leaks)
+                if target:
+                    record["page3_quick_fix"] = target["problem"][:160]
+                    t_fix = time.time()
+                    early_fixed = await self._apply_page_rewrites(
+                        request, companion, title, pages, [target], expected_pages, complete, record,
+                        timeout=_quality.PAGE3_FIX_TIMEOUT_SECONDS, error_key="page3_fix_error",
+                    )
+                    record["page3_fix_ms"] = int((time.time() - t_fix) * 1000)
+                    leaks = [n for n in leaks if n not in early_fixed]
+                if 3 not in leaks and not self._instant_page_target(request, pages, 3, leaks):
+                    early_page = 3
+                    self._publish_partial_story_pages(
+                        story_id=story_id, user_id=user_id, working_pages=pages[:3],
+                        expected_pages=expected_pages, generation_error=None,
+                    )
+                    record["page3_early"] = True
+                    _quality.trace_event(request, "page3_early", ms=int((time.time() - t_start) * 1000),
+                                         fixed=bool(early_fixed))
+            return await self._draft_editor_and_rewrite(
+                request, companion, title, working_pages, story_id, user_id, expected_pages,
+                record, t_start, state, first_new, pages, complete, leaks, early_page, early_fixed,
+            )
+        finally:
+            if edit_token is not None:
+                _quality.SLOW_BACKUP_MODEL_CTX.reset(edit_token)
+
+    def _instant_page_target(self, request: GenerateStoryRequest, pages: list[str], n: int, leaks: list[int]) -> Optional[Dict[str, Any]]:
+        """The no-AI checks the draft path runs on a page (moral word, invented family, hard to read aloud),
+        as a rewrite target, or None if the page passes."""
+        if n in leaks:
+            return {"page": n, "problem": f"The page says the moral word {request.moral!r} out loud.",
+                    "fix": f"Remove the word {request.moral!r} and any explanation of the lesson; keep the same events and show the idea only through what the characters do."}
+        fam = _quality.invented_family_mentions(pages[n - 1], request, already_told=pages[0])
+        if fam:
+            return {"page": n, "problem": "The page gives the child family the parent did not add: " + ", ".join(fam[:3]) + ".",
+                    "fix": "Replace them with a story character already in the story (or the child's own memory or habit); keep the same events."}
+        if self._v8_applies(request) and _v8mod.v8d_enabled():
+            issue = _v8mod.read_aloud_issue(pages[n - 1], self._safe_child_age(request.age))
+            if issue:
+                return {"page": n, "problem": "Hard to read aloud: " + issue + ".",
+                        "fix": "Keep the same events but make it easy to read aloud: fewer, shorter sentences, one clear picture, nothing new added."}
+        return None
+
+    async def _apply_page_rewrites(
+        self, request, companion, title, pages: list[str], targets: list[Dict[str, Any]], expected_pages: int,
+        complete: bool, record: Dict[str, Any], timeout: float, error_key: str = "rewrite_error",
+    ) -> list[int]:
+        """One rewrite call for the flagged pages; each page is re-validated and replaced in place. Returns the pages accepted."""
+        accepted: list[int] = []
+        try:
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    self._gen("pages", request),  # small fixes: Flash (Pro took 17-30 s for these)
+                    self._build_rewrite_prompt(request, companion, title, pages, targets, final_page_number=expected_pages),
+                    _quality.REWRITE_SCHEMA,
+                ),
+                timeout=timeout,
+            )
+            result = self._clean_json_response(getattr(response, "text", "") or "")
+            wanted = {t["page"] for t in targets}
+            for item in result.get("pages") or []:
+                try:
+                    n = int(item.get("page"))
+                except Exception:
+                    continue
+                if n not in wanted or n > len(pages):
+                    continue
+                candidate = self._valid_generated_pages([str(item.get("text") or "")], 1, request=request, start_page_number=n)
+                if not candidate:
+                    continue
+                text = self._sanitize_generated_pages(candidate)[0]
+                if self._standard_bedtime_moral_leak_reason(request, title=title, pages=[text]):
+                    continue
+                if _quality.invented_family_mentions(text, request, already_told=pages[0]):
+                    continue  # a rewrite must never add (or keep) invented family
+                if complete and n == expected_pages:
+                    text = self._ensure_the_end(text)
+                    ok, _ = self._validate_final_page(text, pages[:-1], request.storyLanguageCode, request=request)
+                    if not ok:
+                        continue
+                text = self._freshen_continuation_names(request, [text], pages[:1], companion)[0]
+                pages[n - 1] = text
+                accepted.append(n)
+        except Exception as exc:
+            record[error_key] = str(exc)[:160]
+        return accepted
+
+    async def _draft_editor_and_rewrite(
+        self, request, companion, title, working_pages, story_id, user_id, expected_pages,
+        record, t_start, state, first_new, pages, complete, leaks, early_page, early_fixed,
+    ) -> list[str]:
         # Editor: read the whole draft (only pages after Page 2 may be changed for craft).
         targets: list[Dict[str, Any]] = []
         t_edit = time.time()
@@ -8928,18 +9033,21 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                 else:
                     forced.append({"page": expected_pages, "problem": "Weak ending: " + short + ".", "fix": payoff})
                 record["short_final_page"] = short
+        forced = [t for t in forced if t["page"] > early_page]
         forced_pages = {t["page"] for t in forced}
-        editor_extra = [t for t in targets if t["page"] not in forced_pages]
+        editor_extra = [t for t in targets if t["page"] not in forced_pages and t["page"] > early_page]
         targets = sorted(forced + editor_extra[:max(0, _quality.MAX_REWRITE_PAGES + 1 - len(forced))], key=lambda t: t["page"])
         record["rewrite_requested"] = [{"page": t["page"], "problem": t["problem"][:160]} for t in targets]
 
         # Pages the editor is happy with go live straight away, up to the first page being rewritten
         # (never the final page, which still has its review).
         flagged = {t["page"] for t in targets}
-        ready_to = len(working_pages)
+        ready_to = max(len(working_pages), early_page)
         while ready_to + 1 < min(len(pages) + 1, expected_pages) and (ready_to + 1) not in flagged:
             ready_to += 1
-        if ready_to > len(working_pages) and not (first_new == 2 and first_new in leaks):
+        if early_page and ready_to == early_page:
+            record["published_before_rewrite"] = early_page
+        elif ready_to > len(working_pages) and not (first_new == 2 and first_new in leaks):
             self._publish_partial_story_pages(
                 story_id=story_id, user_id=user_id, working_pages=pages[:ready_to],
                 expected_pages=expected_pages, generation_error=None,
@@ -8947,47 +9055,15 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
             record["published_before_rewrite"] = ready_to
 
         # Rewrite only the flagged pages, each re-validated; failures keep the draft page.
-        accepted: list[int] = []
+        accepted: list[int] = list(early_fixed)
         if targets:
             t_rw = time.time()
-            try:
-                response = await asyncio.wait_for(
-                    asyncio.to_thread(
-                        self._gen("pages", request),  # small fixes: Flash (Pro took 17-30 s for these)
-                        self._build_rewrite_prompt(request, companion, title, pages, targets, final_page_number=expected_pages),
-                        _quality.REWRITE_SCHEMA,
-                    ),
-                    timeout=_quality.REWRITE_TIMEOUT_SECONDS,
-                )
-                result = self._clean_json_response(getattr(response, "text", "") or "")
-                wanted = {t["page"] for t in targets}
-                for item in result.get("pages") or []:
-                    try:
-                        n = int(item.get("page"))
-                    except Exception:
-                        continue
-                    if n not in wanted or n > len(pages):
-                        continue
-                    candidate = self._valid_generated_pages([str(item.get("text") or "")], 1, request=request, start_page_number=n)
-                    if not candidate:
-                        continue
-                    text = self._sanitize_generated_pages(candidate)[0]
-                    if self._standard_bedtime_moral_leak_reason(request, title=title, pages=[text]):
-                        continue
-                    if _quality.invented_family_mentions(text, request, already_told=pages[0]):
-                        continue  # a rewrite must never add (or keep) invented family
-                    if complete and n == expected_pages:
-                        text = self._ensure_the_end(text)
-                        ok, _ = self._validate_final_page(text, pages[:-1], request.storyLanguageCode, request=request)
-                        if not ok:
-                            continue
-                    text = self._freshen_continuation_names(request, [text], pages[:1], companion)[0]
-                    pages[n - 1] = text
-                    accepted.append(n)
-            except Exception as exc:
-                record["rewrite_error"] = str(exc)[:160]
+            accepted += await self._apply_page_rewrites(
+                request, companion, title, pages, targets, expected_pages, complete, record,
+                timeout=_quality.REWRITE_TIMEOUT_SECONDS,
+            )
             record["rewrite_ms"] = int((time.time() - t_rw) * 1000)
-        record["rewritten_pages"] = accepted
+        record["rewritten_pages"] = sorted(accepted)
 
         # A page that still says the moral word is never published: cut the draft there
         # and let the normal page-by-page path write it and the pages after it.
