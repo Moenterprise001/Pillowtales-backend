@@ -45,7 +45,7 @@ def v8e_enabled() -> bool:
     return v8d_enabled() and Q.bedtime_switch_on("BEDTIME_V8E")
 
 
-V8F_BUILD = "bedtime_v8f=20261129"  # 29 Nov: the planner names the actual last laugh/twist
+V8F_BUILD = "bedtime_v8f=20261201"  # 29 Nov: the planner names the last laugh; 1 Dec: close first, never a replay
 V8F_RUBRIC = "v8f-20261128"
 
 
@@ -72,29 +72,32 @@ def current_rubric() -> str:
 # in the sunny window. They shared a warm slice..."), and every recent age-8 last page was under its length. The old
 # Page 7 rule offered "a last laugh, a warm image, or the refrain"; the writer nearly always took "a warm image".
 V8F_FINAL_PAGE = (
-    "- Page {final}: the PAYOFF page, and the moment the child will remember. First the happy result the child earned,\n"
-    "  shown with joy. Then ONE LAST DELIGHT, the best moment of the page: a surprise, a last laugh from the sidekick or the\n"
-    "  comic trait, or the callback coming back with a twist. Invent the one that fits THIS story, made from characters\n"
-    "  and things already in it (for example only, never reuse these: a creature comes back to say thank you in its own\n"
-    "  funny way; the sidekick's comic trait goes wrong one last time, happily).\n"
+    "- Page {final}: the PAYOFF page, in this order.\n"
+    "  1. CLOSE THE STORY FIRST: show the thing the child wanted on Page 1 actually happening, on the page (for example\n"
+    "     only: the parade marches, the dragon flies home), and the problem plainly over.\n"
+    "  2. Then ONE LAST DELIGHT, the best moment of the page: a surprise, a last laugh, or an earlier joke coming back\n"
+    "     with a NEW twist. It must be something that has NOT happened before in this story: never the same action\n"
+    "     replayed (if the sidekick crashed into the drum earlier, he does not crash into it again). Use the plan's\n"
+    "     payoff if it names one. Make it from characters and things already in the story.\n"
     "  It happens at the story's own time of day and does not need to be bedtime or sleepy.\n"
     "- Never end on the child only sitting, resting or watching, or on sharing a snack or warm drink (unless that food\n"
     "  was the story's big idea). A quiet moment may come after the delight, never instead of it.\n"
-    "- Page {final} is a full page: at least as long as the pages before it.\n"
-    "- If the plan names the payoff and last delight, write exactly that moment, and give it room: it is the highlight\n"
-    "  of the page, not a closing line."
+    "- Page {final} is a full page: at least as long as the pages before it."
 )
-# 29 Nov 2026: written as a scene ("Emily wears her badge... Grog swishes his straight tail"), the payoff came out neat
-# but not funny. The planner now names the actual moment, so the writer has a specific joke or surprise to land.
-V8F_PLAN_FINAL = ("- final_image: the PAYOFF, written as the actual moment, not a picture: one or two sentences saying exactly what\n"
-                  "  HAPPENS on the last page that makes the listener laugh or gasp with joy, after the reward the child earned:\n"
-                  "  a surprise, the sidekick's last laugh, or the callback coming back with a twist. Build it from characters and\n"
-                  "  things already in the story, at the story's own time of day. The form, not the content (never reuse it):\n"
-                  "  \"<sidekick> is so relieved that <their comic trait> happens one last time, and <the funny result>.\" Never the\n"
-                  "  child only sitting, resting, watching or sharing a snack, and never a description of a scene.")
-EDITOR_V8F = """- The last page: flag it if it has no last delight (a surprise, a last laugh, a callback with a twist), if the
-  planned payoff is missing or reduced to a closing line, or if it ends with the child only sitting, resting, watching
-  or sharing a snack. Fix by writing the planned delight (or one made from things already in the story).
+# 1 Dec 2026: "Emily and the Ribbon Parade" replayed the Page 3 gag (the hound crashes into the bass drum) as its
+# ending, and the story never showed the parade it was all about. The payoff now closes the story first, and the
+# delight must be new, not a replay.
+V8F_PLAN_FINAL = ("- final_image: the PAYOFF, written as the actual moment, not a picture, in one or two sentences: first the\n"
+                  "  Page 1 want fulfilled on the page, then exactly what HAPPENS that makes the listener laugh or gasp with joy:\n"
+                  "  a surprise, a last laugh, or an earlier joke with a NEW twist. It must be something that has not happened\n"
+                  "  earlier in the story, never the same action replayed. Build it from characters and things already in the\n"
+                  "  story, at the story's own time of day. The form, not the content (never reuse it): \"<the want fulfilled>;\n"
+                  "  then <sidekick> does <something new that only makes sense because of what happened earlier>, and <the funny\n"
+                  "  result>.\" Never the child only sitting, resting, watching or sharing a snack, and never a description of a scene.")
+EDITOR_V8F = """- The last page: flag it if it does not first show the Page 1 want fulfilled; if its last delight replays an
+  action that already happened earlier in the story (the same crash, the same trick, the same line); if it has no last
+  delight, or the planned payoff is missing or reduced to a closing line; or if it ends with the child only sitting,
+  resting, watching or sharing a snack. Fix by closing the story, then writing a NEW twist from things already in it.
 """
 
 

@@ -26,7 +26,7 @@ Q._ALLOW_OLD_VERSIONS = False  # the lock checks Bedtime exactly as a server run
 PARITY = [a.split("=", 1) for a in sys.argv if a.startswith("--parity=")]  # tests only: --parity=BEDTIME_V8F=0
 
 GOLDEN = os.path.join(os.path.dirname(__file__), "bedtime_lock_golden.json")
-EXPECTED_BUILD = "bedtime_v8f=20261129"
+EXPECTED_BUILD = "bedtime_v8f=20261201"
 EXPECTED_DRAFT_MODEL = "gemini-3.1-pro-preview"
 CHILDREN = [  # ages 2-12, boy/girl, moral/no moral, comfort, custom theme
     dict(childName="Ana", age=2, theme="animals", moral=""),

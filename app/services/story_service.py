@@ -2062,6 +2062,7 @@ LIVING WORLD HARD RULES:
         candidates: list[str] = []
         ctx = _quality.GEN_CTX.get()
         for model in (
+            _quality.SLOW_BACKUP_MODEL_CTX.get(),
             _quality.role_model(ctx[0] if ctx else None),
             configured,
             os.getenv("GEMINI_FALLBACK_MODEL", "").strip(),
@@ -2120,7 +2121,7 @@ LIVING WORLD HARD RULES:
 
         ctx = _quality.GEN_CTX.get()
         role = ctx[0] if ctx else None
-        routed_model = _quality.role_model(role)
+        routed_model = _quality.SLOW_BACKUP_MODEL_CTX.get() or _quality.role_model(role)
         requested_thinking = thinking_budget
         thinking_budget = _quality.role_thinking_budget(role, thinking_budget)
         if thinking_budget != requested_thinking and max_output_tokens:
@@ -5220,6 +5221,7 @@ REQUIRED CHANGES — APPLY EVERY ONE:
         max_attempts_override: Optional[int] = None,
         lenient_draft: bool = False,
         gen_role: str = "pages",
+        force_backup: bool = False,
     ) -> list[str]:
         """Generate and validate a continuation batch.
 
@@ -5248,6 +5250,9 @@ REQUIRED CHANGES — APPLY EVERY ONE:
         page_timeout = float(timeout_seconds or BACKGROUND_PAGE_TIMEOUT_SECONDS)
         last_error: Optional[str] = None
         last_required_changes: list[str] = []
+        # Bedtime (1 Dec 2026): after a timeout, retry on the backup model with a longer limit.
+        bedtime_slow_retry = self._v8_applies(request)
+        use_backup = bool(force_backup and bedtime_slow_retry)
 
         for generation_attempt in range(1, max_attempts + 1):
             prompt = self._build_remaining_pages_prompt(
@@ -5351,6 +5356,7 @@ CANON FINAL PAGE REPAIR — ATTEMPT {generation_attempt}:
             )
 
             t_gemini = time.time()
+            backup_token = _quality.SLOW_BACKUP_MODEL_CTX.set(_quality.slow_backup_model()) if use_backup else None
             try:
                 response = await asyncio.wait_for(
                     asyncio.to_thread(
@@ -5372,7 +5378,17 @@ CANON FINAL PAGE REPAIR — ATTEMPT {generation_attempt}:
                     f"next_page={next_page_number} count={batch_count} "
                     f"attempt={generation_attempt}/{max_attempts}"
                 )
+                if bedtime_slow_retry and not use_backup:
+                    use_backup = True
+                    page_timeout = max(page_timeout, _quality.BEDTIME_SLOW_RETRY_TIMEOUT_SECONDS)
+                    _quality.trace_event(request, "slow_backup", page=next_page_number,
+                                         model=_quality.slow_backup_model(), timeout=page_timeout)
+                    print(f"[PERF] remaining_pages_batch SLOW_BACKUP next_page={next_page_number} "
+                          f"model={_quality.slow_backup_model()} timeout={page_timeout:.0f}s")
                 continue
+            finally:
+                if backup_token is not None:
+                    _quality.SLOW_BACKUP_MODEL_CTX.reset(backup_token)
 
             print(
                 f"[PERF] remaining_pages_batch Gemini took {time.time() - t_gemini:.2f}s "
@@ -6936,16 +6952,16 @@ JSON ONLY:
         generic_problem_pool = [
             f"A folded message marked with a picture from a {theme} place said two friends needed help before the evening settled.",
             f"A crooked thread tied around a small note pointed toward a {theme} problem waiting just beyond the room.",
-            f"A tiny sign showed two hands holding the same ribbon, as if the adventure could only begin when someone chose to share.",
+            f"A tiny sign showed a ribbon pointing out of the door, toward something nobody had noticed before.",
             f"A small visitor had left a question beside the bedtime book, and the question seemed to belong to {child} now.",
             f"A quiet sound came from the doorway, followed by a clue that looked too deliberate to ignore.",
         ]
         english_problem = random.choice(english_problem_pool.get(theme_key, generic_problem_pool)).format(child=child)
         english_actions = [
             f"{child} looked at the clue, asked one careful question, and chose to follow it before the trail disappeared.",
-            f"{child} kept the first clue close, promised to listen before rushing, and took the first step.",
+            f"{child} tucked the first clue into a pocket, grinned, and set off to find out where it led.",
             f"{child} noticed the odd detail nobody else had seen and gently opened the way forward.",
-            f"{child} touched the clue, remembered to be brave in a small way, and followed where it pointed.",
+            f"{child} touched the clue, took one deep breath, and followed where it pointed.",
         ]
         title_bits = {
             "dragons": ["Dragon Bell", "Teacup Dragon", "Small Roar", "Post Office Dragon"],
@@ -6972,7 +6988,7 @@ JSON ONLY:
                         f"{opening_sentence} "
                         f"Junto al cuento de dormir apareció un mensaje doblado, con un dibujo de {theme} y un hilo torcido en una esquina. "
                         f"Decía que dos amigos necesitaban ayuda antes de que terminara la tarde. "
-                        f"{child} guardó el hilo como una promesa y siguió la primera pista hacia la puerta."
+                        f"{child} se guardó el hilo en el bolsillo y siguió la primera pista hacia la puerta."
                     ),
                 }
             ],
@@ -6983,7 +6999,7 @@ JSON ONLY:
                         f"{opening_sentence} "
                         f"Près du livre du soir attendait un message plié, avec un dessin de {theme} et un fil de travers dans un coin. "
                         f"Il disait que deux amis avaient besoin d'aide avant la fin du soir. "
-                        f"{child} garda le fil comme une promesse et suivit le premier indice vers la porte."
+                        f"{child} glissa le fil dans sa poche et suivit le premier indice vers la porte."
                     ),
                 }
             ],
@@ -6994,7 +7010,7 @@ JSON ONLY:
                         f"{opening_sentence} "
                         f"Neben dem Gute-Nacht-Buch lag eine gefaltete Nachricht mit einem Bild von {theme} und einem schiefen Faden an der Ecke. "
                         f"Darin stand, dass zwei Freunde vor dem Abend Hilfe brauchten. "
-                        f"{child} bewahrte den Faden wie ein Versprechen auf und folgte dem ersten Hinweis zur Tür."
+                        f"{child} steckte den Faden in die Tasche und folgte dem ersten Hinweis zur Tür."
                     ),
                 }
             ],
@@ -7005,7 +7021,7 @@ JSON ONLY:
                         f"{opening_sentence} "
                         f"Accanto al libro della sera c'era un messaggio piegato, con un disegno di {theme} e un filo storto legato a un angolo. "
                         f"Diceva che due amici avevano bisogno di aiuto prima che finisse la sera. "
-                        f"{child} tenne il filo come una promessa e seguì il primo indizio verso la porta."
+                        f"{child} si mise il filo in tasca e seguì il primo indizio verso la porta."
                     ),
                 }
             ],
@@ -8322,6 +8338,29 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
                         status_code=503,
                         detail='Canonical story generation timed out. Please try again.',
                     )
+                story_data = None
+                if self._v8_applies(request):
+                    # Bedtime (1 Dec 2026): try the backup model once before the emergency page.
+                    backup_token = _quality.SLOW_BACKUP_MODEL_CTX.set(_quality.slow_backup_model())
+                    try:
+                        _quality.trace_event(request, "page1_slow_backup", model=_quality.slow_backup_model())
+                        print(f"[PERF] first_page slow after {elapsed:.2f}s; trying backup model {_quality.slow_backup_model()}")
+                        story_data = await self._generate_first_page_response_with_retry(
+                            request=request, prompt=prompt, response_schema=page1_schema,
+                            soft_limit_seconds=_quality.BEDTIME_PAGE1_BACKUP_TIMEOUT_SECONDS,
+                        )
+                        if not (isinstance(story_data, dict) and (story_data.get("pages") or [""])[0]):
+                            story_data = None
+                    except Exception as backup_exc:
+                        print(f"[PERF] first_page backup failed: {str(backup_exc)[:200]}")
+                        story_data = None
+                    finally:
+                        _quality.SLOW_BACKUP_MODEL_CTX.reset(backup_token)
+                    if story_data is not None:
+                        self._store_v8_outline(request, story_data)
+                        _quality.trace_set(request, "page1_source_backup", _quality.slow_backup_model())
+            if story_data is None:
+                elapsed = time.time() - t_gemini
                 print(
                     f"[PERF] first_page Gemini soft limit hit after {elapsed:.2f}s; "
                     "using fast fallback page 1"
@@ -8842,8 +8881,8 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
             final_min = self._standard_bedtime_page_budget(request.age, 7, request.storyLanguageCode).get("target_min")
             short = None if str(request.storyLanguageCode or "en").lower().startswith("ja") else _v8mod.final_page_short(pages[-1], final_min)
             if short:
-                payoff = ("Make it the payoff page: keep the happy result, then add one last delight (a surprise, a last laugh "
-                          f"from the sidekick, or the callback with a twist) made from things already in the story, so the page has at least {final_min} words. "
+                payoff = ("Make it the payoff page: first show the Page 1 want fulfilled, then add one last delight (a surprise, a last "
+                          f"laugh, or an earlier joke with a NEW twist, never an action replayed from earlier) made from things already in the story, so the page has at least {final_min} words. "
                           "Don't end on the child only sitting, resting, watching or sharing a snack. End with: The End.")
                 existing = next((t for t in forced if t["page"] == expected_pages), None)
                 if existing:
@@ -9313,6 +9352,26 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                                     f"{BACKGROUND_CONTINUATION_RECOVERY_ATTEMPTS} "
                                     f"error={last_batch_error[:300]}"
                                 )
+
+                        if not batch_pages and self._v8_applies(request):
+                            # Bedtime (1 Dec 2026): never leave a story stuck. One last, long try on the backup model.
+                            try:
+                                _quality.trace_event(request, "last_chance", page=next_page_number,
+                                                     model=_quality.slow_backup_model())
+                                print(f"[PERF] remaining_pages_last_chance story_id={story_id} next_page={next_page_number}")
+                                batch_pages = await self._generate_remaining_pages_batch(
+                                    request=request,
+                                    companion=companion,
+                                    title=title,
+                                    working_pages=working_pages,
+                                    batch_count=1,
+                                    timeout_seconds=_quality.BEDTIME_LAST_CHANCE_TIMEOUT_SECONDS,
+                                    max_attempts_override=2,
+                                    force_backup=True,
+                                )
+                            except Exception as last_exc:
+                                last_batch_error = str(last_exc)
+                                print(f"[PERF] remaining_pages_last_chance FAILED story_id={story_id} error={last_batch_error[:300]}")
 
                         if not batch_pages:
                             # Preserve the old safe failure mode after bounded

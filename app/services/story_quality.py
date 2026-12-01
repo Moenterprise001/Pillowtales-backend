@@ -1521,6 +1521,19 @@ def build_plan_revision_prompt(original_prompt: str, plan: dict, check: Dict[str
 import contextvars as _contextvars
 
 GEN_CTX: "_contextvars.ContextVar" = _contextvars.ContextVar("pillowtales_gen_ctx", default=None)
+
+# 1 Dec 2026: on a slow Gemini evening Page 2 timed out five times on 3.8 Flash and the story stopped after Page 1
+# ("Emily and the Midnight Crust"). Bedtime now retries a slow call on a backup model. While this is set, every
+# Gemini call in the current task uses this model first. Only Bedtime code sets it.
+SLOW_BACKUP_MODEL_CTX: "_contextvars.ContextVar" = _contextvars.ContextVar("pillowtales_slow_backup", default=None)
+BEDTIME_SLOW_RETRY_TIMEOUT_SECONDS = 25.0   # a background page retry on the backup model (the child is still reading)
+BEDTIME_LAST_CHANCE_TIMEOUT_SECONDS = 60.0  # one last try before a story would be left unfinished
+BEDTIME_PAGE1_BACKUP_TIMEOUT_SECONDS = 15.0  # Page 1 on the backup model before the emergency page
+
+
+def slow_backup_model() -> str:
+    import os
+    return os.getenv("GEMINI_SLOW_BACKUP_MODEL", "").strip() or "gemini-3.6-flash"
 MODEL_ROUTING_BUILD = "model_routing=20261110"
 
 _ROLE_ENV = {
