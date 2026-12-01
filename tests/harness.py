@@ -41,12 +41,17 @@ class Resp:
 
 CALLS = []
 THINKING = []
+ROLES_USED = []   # (role, kind-hint, model) - lets tests tell the Pages 3-7 draft apart
 MODELS_USED = []  # (kind-hint, "backup:<model>" or "primary") for the slow-Gemini tests
 def fake_generate(self, prompt, response_schema=None, max_output_tokens=None, thinking_budget=None):
     if prompt.startswith("You are the story editor"): THINKING.append(thinking_budget)
     _backup = Q.SLOW_BACKUP_MODEL_CTX.get() if hasattr(Q, "SLOW_BACKUP_MODEL_CTX") else None
-    _hint = "page1" if "Write Page 1 only" in prompt else ("continuation" if prompt.startswith("Continue this") else "other")
+    _hint = "page1" if "Write Page 1 only" in prompt else ("continuation" if prompt.startswith("Continue this") else (
+        "plan" if prompt.startswith("You are the story editor") and "REVISE THIS PLAN" not in prompt else (
+        "plan_check" if prompt.startswith("You are a strict children's book editor") else "other")))
     MODELS_USED.append((_hint, f"backup:{_backup}" if _backup else "primary"))
+    _ctx = Q.GEN_CTX.get() if hasattr(Q, "GEN_CTX") else None
+    ROLES_USED.append(((_ctx[0] if _ctx else None), _hint, f"backup:{_backup}" if _backup else "primary"))
     # FAKE_SLOW_PRIMARY=<seconds>[:page1|:continuation|:all] makes the main model slow and the backup fast.
     _slow = os.environ.get("FAKE_SLOW_PRIMARY", "")
     if _slow and not _backup:

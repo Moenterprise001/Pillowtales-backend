@@ -5253,6 +5253,12 @@ REQUIRED CHANGES — APPLY EVERY ONE:
         # Bedtime (1 Dec 2026): after a timeout, retry on the backup model with a longer limit.
         bedtime_slow_retry = self._v8_applies(request)
         use_backup = bool(force_backup and bedtime_slow_retry)
+        if bedtime_slow_retry and not use_backup and gen_role != "draft" and _quality.slow_evening(request):
+            # Slow evening already seen in this story: skip the slow model for this page.
+            use_backup = True
+            page_timeout = max(page_timeout, _quality.BEDTIME_SLOW_RETRY_TIMEOUT_SECONDS)
+            _quality.trace_event(request, "slow_backup", page=next_page_number,
+                                 model=_quality.slow_backup_model(), timeout=page_timeout, reason="slow_evening")
 
         for generation_attempt in range(1, max_attempts + 1):
             prompt = self._build_remaining_pages_prompt(
@@ -5379,6 +5385,8 @@ CANON FINAL PAGE REPAIR — ATTEMPT {generation_attempt}:
                     f"attempt={generation_attempt}/{max_attempts}"
                 )
                 if bedtime_slow_retry and not use_backup:
+                    if gen_role != "draft":
+                        _quality.mark_slow_evening(request, f"page{next_page_number}")
                     use_backup = True
                     page_timeout = max(page_timeout, _quality.BEDTIME_SLOW_RETRY_TIMEOUT_SECONDS)
                     _quality.trace_event(request, "slow_backup", page=next_page_number,
@@ -8341,6 +8349,7 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
                 story_data = None
                 if self._v8_applies(request):
                     # Bedtime (1 Dec 2026): try the backup model once before the emergency page.
+                    _quality.mark_slow_evening(request, "page1")
                     backup_token = _quality.SLOW_BACKUP_MODEL_CTX.set(_quality.slow_backup_model())
                     try:
                         _quality.trace_event(request, "page1_slow_backup", model=_quality.slow_backup_model())
@@ -8484,6 +8493,7 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
             )
             plan = None
             banned_used: list[str] = []
+            bedtime_v8 = self._v8_applies(request)
             for plan_attempt in range(1, 3):
                 attempt_prompt = prompt
                 if banned_used:
@@ -8492,27 +8502,24 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
                         + ", ".join(banned_used)
                         + ". Write the whole plan again with fresh, easy-to-say names instead.\n"
                     )
-                thinking = _quality.plan_thinking_budget() if plan_attempt == 1 else 0
+                # Bedtime slow evening: plan straight on the backup model, without thinking.
+                plan_backup = bedtime_v8 and _quality.slow_evening(request)
+                thinking = _quality.plan_thinking_budget() if plan_attempt == 1 and not plan_backup else 0
                 try:
-                    response = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            self._gen("planner", request), attempt_prompt, _quality.plan_response_schema(),
-                            _quality.PLAN_MAX_OUTPUT_TOKENS if thinking else 1600, thinking,
-                        ),
-                        timeout=_quality.PLAN_TIMEOUT_SECONDS if thinking else _quality.PLAN_FAST_TIMEOUT_SECONDS,
-                    )
+                    response = await self._plan_call(request, attempt_prompt, thinking, plan_backup)
                 except asyncio.TimeoutError:
-                    if not thinking:
+                    if thinking:
+                        # Thinking plan too slow: fall back to a fast plan so Page 2 is never late.
+                        _quality.trace_event(request, "plan_thinking_timeout", attempt=plan_attempt)
+                    elif plan_backup or not bedtime_v8:
                         raise
-                    # Thinking plan too slow: fall back to a fast plan so Page 2 is never late.
-                    _quality.trace_event(request, "plan_thinking_timeout", attempt=plan_attempt)
+                    if bedtime_v8:
+                        _quality.mark_slow_evening(request, "plan")
+                        plan_backup = True
+                        _quality.trace_event(request, "plan_slow_backup", attempt=plan_attempt,
+                                             model=_quality.slow_backup_model())
                     thinking = 0
-                    response = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            self._gen("planner", request), attempt_prompt, _quality.plan_response_schema(), 1600, 0,
-                        ),
-                        timeout=_quality.PLAN_FAST_TIMEOUT_SECONDS,
-                    )
+                    response = await self._plan_call(request, attempt_prompt, 0, plan_backup)
                 _quality.trace_set(request, "plan_thinking_budget", thinking)
                 candidate = self._clean_json_response(getattr(response, "text", "") or "")
                 if not _quality.plan_is_valid(candidate):
@@ -8561,6 +8568,24 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
         finally:
             _quality.trace_set(request, "plan_ms", int((time.time() - t_start) * 1000))
 
+    async def _plan_call(self, request: GenerateStoryRequest, prompt: str, thinking: int, backup: bool):
+        """One plan call. backup=True (Bedtime slow evening): the backup model, no thinking, a longer limit."""
+        token = _quality.SLOW_BACKUP_MODEL_CTX.set(_quality.slow_backup_model()) if backup else None
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(
+                    self._gen("planner", request), prompt, _quality.plan_response_schema(),
+                    _quality.PLAN_MAX_OUTPUT_TOKENS if thinking else 1600, thinking,
+                ),
+                timeout=(
+                    _quality.PLAN_TIMEOUT_SECONDS if thinking
+                    else (_quality.PLAN_BACKUP_TIMEOUT_SECONDS if backup else _quality.PLAN_FAST_TIMEOUT_SECONDS)
+                ),
+            )
+        finally:
+            if token is not None:
+                _quality.SLOW_BACKUP_MODEL_CTX.reset(token)
+
     async def _background_plan_check(
         self, request: GenerateStoryRequest, plan_prompt: str, plan: dict, page_one: str, banned: list[str],
     ) -> None:
@@ -8599,6 +8624,16 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
         if not _quality.plan_check_enabled():
             _quality.trace_set(request, "plan_check", {"status": "disabled"})
             return plan
+        if self._v8_applies(request) and _quality.slow_evening(request) and not _quality.SLOW_BACKUP_MODEL_CTX.get():
+            # Bedtime slow evening: the plan check runs on the backup model too.
+            token = _quality.SLOW_BACKUP_MODEL_CTX.set(_quality.slow_backup_model())
+            try:
+                _quality.trace_event(request, "plan_check_slow_backup", model=_quality.slow_backup_model())
+                return await self._check_and_revise_plan(
+                    request, plan_prompt, plan, page_one, banned, lock_first_beat=lock_first_beat,
+                )
+            finally:
+                _quality.SLOW_BACKUP_MODEL_CTX.reset(token)
         t_start = time.time()
         record: Dict[str, Any] = {"status": "error"}
         try:

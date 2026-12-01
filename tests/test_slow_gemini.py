@@ -25,7 +25,7 @@ for name in ("DRAFT_TIMEOUT_SECONDS", "DRAFT_TIMEOUT_SECONDS_SLOW"):
     if hasattr(_q2, name): setattr(_q2, name, 1.0)
 
 def run(**kw):
-    random.seed(42); CALLS.clear(); MODELS_USED.clear()
+    random.seed(42); CALLS.clear(); MODELS_USED.clear(); ROLES_USED.clear()
     repo = FakeRepo(); svc = StoryService(repo); req = make_request(**kw)
     d = asyncio.run(svc.generate_story_first_page(req, None))
     asyncio.run(svc.complete_story_background(request=req, user_id="u1", story_id="s1", title=d["title"], current_pages=d["pages"],
@@ -87,6 +87,53 @@ os.environ.pop("FAKE_SLOW_PRIMARY")
 check("bedtime_slow_retry = self._v8_applies(request)" in src and "if not batch_pages and self._v8_applies(request):" in src
       and "if self._v8_applies(request):\n                    # Bedtime (1 Dec 2026): try the backup model once" in src,
       "the slow-backup logic is switched on only for Bedtime (v8) stories")
+
+# 6. Slow plan (1 Dec evening, "Emily and the Pillow Harbour"): the plan is written on the backup model, not skipped.
+_plan_orig = (Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS)
+Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS = 0.4, 0.4, 3.0
+os.environ["FAKE_SLOW_PRIMARY"] = "1.5:plan"
+d, pages, tr = run(childName="Emily", age=6, theme="adventure", moral="kindness")
+events = [e.get("event") for e in (tr.get("events") or [])]
+check(tr.get("plan_status") == "ok", f"slow plan: the story still gets a plan (plan_status={tr.get('plan_status')})")
+check("plan_slow_backup" in events, "the slow plan was retried on the backup model (trace event)")
+check(any(h == "plan" and m.startswith("backup:gemini-3.6-flash") for h, m in MODELS_USED), "the plan retry really used the backup model")
+_plan = tr.get("plan") if isinstance(tr.get("plan"), dict) else {}
+if isinstance(tr.get("plan"), str):
+    import json as _j; _plan = _j.loads(tr["plan"])
+check(bool(_plan.get("final_image")), "the plan has its payoff (final_image), so the ending is planned")
+check("slow_evening" in events, "the story remembers it is a slow evening")
+check(len(pages) == 7, f"slow plan: all 7 pages (got {len(pages)})")
+cont = [m for r, h, m in ROLES_USED if h == "continuation" and r != "draft"]
+check(cont and all(m.startswith("backup:") for m in cont), f"after a slow plan, later pages go straight to the backup ({cont})")
+check(not any(h == "plan_check" and m == "primary" for h, m in MODELS_USED), "after a slow plan, the plan check uses the backup model too")
+
+# 7. Slow Page 1: Page 2 does not waste time on the slow model first.
+os.environ["FAKE_SLOW_PRIMARY"] = "1.5:page1"
+d, pages, tr = run(childName="Emily", age=8, theme="princess", moral="patience")
+events = tr.get("events") or []
+cont = [m for r, h, m in ROLES_USED if h == "continuation" and r != "draft"]
+check(cont and all(m.startswith("backup:") for m in cont), f"after a slow Page 1, Pages 2+ start on the backup ({cont})")
+check(not any(e.get("event") == "page_retry" and "timed out" in str(e.get("previous_rejection")) for e in events),
+      "after a slow Page 1, no page times out on the slow model first")
+check(any(e.get("event") == "slow_evening" and e.get("reason") == "page1" for e in events), "the trace says why: Page 1 was slow")
+
+# 8. A normal evening: nothing changes (no backup anywhere, plan thinks as before).
+os.environ.pop("FAKE_SLOW_PRIMARY")
+d, pages, tr = run(childName="Emily", age=8, theme="dragons", moral="kindness")
+events = [e.get("event") for e in (tr.get("events") or [])]
+check(not any(m != "primary" for h, m in MODELS_USED), "normal evening: every call stays on the main models")
+check("slow_evening" not in events and "plan_slow_backup" not in events, "normal evening: no slow-evening events")
+check(tr.get("plan_status") == "ok" and len(pages) == 7, "normal evening: plan ok and 7 pages")
+Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS = _plan_orig
+
+# 9. The Pages 3-7 draft model is never switched to the backup by a slow evening.
+os.environ["FAKE_SLOW_PRIMARY"] = "1.5:page1"
+d, pages, tr = run(childName="Emily", age=8, theme="princess", moral="patience")
+os.environ.pop("FAKE_SLOW_PRIMARY")
+drafts = [m for r, h, m in ROLES_USED if r == "draft"]
+check(drafts and all(m == "primary" for m in drafts), f"slow evening: the Pages 3-7 draft stays on its own model ({drafts})")
+src = open(S.__file__).read()
+check('gen_role != "draft" and _quality.slow_evening(request)' in src, "a slow evening never moves the Pages 3-7 draft to the backup")
 
 print(f"\nFAILURES: {fails}" if fails else "\nFAILURES: none")
 sys.exit(1 if fails else 0)

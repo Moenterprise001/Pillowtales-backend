@@ -1534,6 +1534,24 @@ BEDTIME_PAGE1_BACKUP_TIMEOUT_SECONDS = 15.0  # Page 1 on the backup model before
 def slow_backup_model() -> str:
     import os
     return os.getenv("GEMINI_SLOW_BACKUP_MODEL", "").strip() or "gemini-3.6-flash"
+
+
+# 1 Dec 2026 (evening): "Emily and the Pillow Harbour" - the plan timed out twice on the slow model and the story ran
+# with no plan (sleepy ending), and Page 2 lost 12 s on the slow model after Page 1 had already needed the backup.
+# Once one Bedtime call in a story times out, the rest of that story's planner and page calls start on the backup.
+# (The Pages 3-7 draft model is left alone.)
+PLAN_BACKUP_TIMEOUT_SECONDS = 20.0  # the plan on the backup model (no thinking)
+
+
+def mark_slow_evening(request: Any, reason: str) -> None:
+    state = get_state(request)
+    if not state.get("slow_evening"):
+        state["slow_evening"] = reason
+        trace_event(request, "slow_evening", reason=reason, model=slow_backup_model())
+
+
+def slow_evening(request: Any) -> bool:
+    return bool(get_state(request).get("slow_evening"))
 MODEL_ROUTING_BUILD = "model_routing=20261110"
 
 _ROLE_ENV = {
