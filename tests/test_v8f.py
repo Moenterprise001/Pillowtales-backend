@@ -23,14 +23,14 @@ def run(**kw):
     return [p for k, p in CALLS], CALLS[:], traces
 
 # labels
-check(V8.current_build() == "bedtime_v8f=20261202b", "version label is bedtime_v8f=20261202b")
-check(V8.current_rubric() == "v8f-20261202b", "rubric is v8f-20261202b")
+check(V8.current_build() == "bedtime_v8f=20261202c", "version label is bedtime_v8f=20261202c")
+check(V8.current_rubric() == "v8f-20261202c", "rubric is v8f-20261202c")
 
 # the brief
 eb = V8.ending_block(7)
 check("BIG MOMENT" in eb and "IT WORKS" in eb and "ONE LAST DELIGHT" in eb, "the last page is the big moment (it works), then one last delight")
 check("The page ends just before it works" in eb, "2 Dec: Page 6 ends just before the idea works")
-check("the child is at the centre" in eb and "never" in eb and "takes it over while the child watches" in eb, "2 Dec: the child is at the centre of the last page")
+check("the child is at the centre" in eb and "never takes it over" in eb, "2 Dec: the child is at the centre of the last page")
 check("a warm image" not in eb, "the old 'a warm image' option is gone")
 check("Never end on the child only sitting, resting or watching" in eb, "sit-and-watch endings are ruled out")
 check("sharing a snack or warm drink" in eb, "the shared-snack ending is ruled out")
@@ -92,12 +92,38 @@ check(pc3 and "middle_varied" in pc3[0], "middle: the plan check checks the midd
 check("Pages 3 to 5: flag a page that repeats" in V8.editor_checklist() and "never asks the listener" in V8.editor_checklist(), "middle and listen-only: the editor flags repeats and join-in lines")
 check("more helpers or one more clue counts as repeating" in dict(V8.score_criteria())["pacing"], "middle: the scorer counts 'again, with more helpers' as repeating")
 
+# 2 Dec (c): a fair answer, the child does it, morals shown, the child's final moment and a circle ending
+prompts, calls, _ = run(childName="Emily", age=6, theme="space", moral="bravery")
+planc = next(p for k, p in calls if k == "plan")
+contc = [p for k, p in calls if k == "continuation"]
+check("A FAIR ANSWER" in planc and "THE CHILD DOES IT" in planc and "BEDTIME-SIZED TROUBLE" in planc, "(c) the planner gets the fair-answer, child-does-it and bedtime-trouble rules")
+check("NOTHING TO COPY THAT COULD HURT" in planc and "could copy and get hurt" in V8.editor_checklist(), "(c) planner and editor: nothing the child does could be copied and hurt a listener")
+check("never uses these words: bravery, brave, bravely" in planc and any("Also never use: brave, bravely" in p for p in contc), "(c) planner and page writer are told the moral's close forms")
+check(not any(", brave," in p or ", promise," in p or ", patient," in p for k, p in calls if k in ("page1", "continuation")), "(c) brave/promise/patient are off the recommended word lists")
+pcc = [p for k, p in calls if k == "plan_check"]
+check(pcc and "fair_answer" in pcc[0] and "title_honoured" in pcc[0], "(c) the plan check checks a fair answer and the title")
+ebc = V8.ending_block(7)
+check("The final moment belongs to the child" in ebc and "echo Page 1" in ebc, "(c) the child owns the final moment, then a calm circle back to Page 1")
+check("only waves, watches or smiles" in V8.editor_checklist() and "says, decides or names the moral" in V8.editor_checklist(), "(c) the editor flags a watching child and an announced moral")
+check("waves, watches or smiles in the final lines scores 8 at most" in dict(V8.score_criteria())["satisfying_ending"], "(c) the scorer caps a child who only waves at the end")
+check("is good and is not marked down" in dict(V8.score_criteria())["satisfying_ending"] and "it is the circle ending" in V8.editor_checklist(),
+      "(c) a calm closing line AFTER the child's moment is not marked down by the scorer or the editor")
+svc = StoryService(FakeRepo())
+rq = make_request(childName="Emily", age=6, theme="space", moral="bravery")
+check(svc._standard_bedtime_moral_leak_reason(rq, pages=["Emily bravely jumped."]) == "moral_close_form_in_page_1", "(c) 'bravely' is caught for bravery")
+check(svc._standard_bedtime_moral_leak_reason(rq, pages=["Emily jumped across the gap."]) is None, "(c) a page without the moral is fine")
+rk = make_request(childName="Emily", age=6, theme="space", moral="kindness")
+check(svc._standard_bedtime_moral_leak_reason(rk, pages=["It was a kind of magic."]) is None, "(c) 'a kind of' is not caught for kindness")
+rs = make_request(childName="Emily", age=6, theme="space", moral="sharing")
+check(svc._standard_bedtime_moral_leak_reason(rs, pages=["They could share the mountain!"]) == "moral_close_form_in_page_1", "(c) 'share' is caught for sharing")
+
 # ages 0-2 and Story Worlds don't get it
 _, calls2, _ = run(childName="Ana", age=2, theme="animals", moral="")
 check(not any("BIG MOMENT" in p for k, p in calls2), "ages 0-2 are unchanged (no big-moment brief)")
 
 # switching v8f off gives v8e exactly (tests only)
 Q._ALLOW_OLD_VERSIONS = True; os.environ["BEDTIME_V8"] = "1"; os.environ["BEDTIME_V8F"] = "0"
+check(V8.moral_close_forms("bravery") == [] and "A FAIR ANSWER" not in V8.V8F_FINAL_PAGE and "final moment belongs" not in V8.ending_block(7), "BEDTIME_V8F=0: no close forms, old final page")
 check("can join in" in V8.design_block(4) and "colour Pages 2-5" not in V8.page_map_block("escalating_tries", 6, range(2, 8)), "BEDTIME_V8F=0: v8e wording for the middle and refrains is untouched")
 check(V8.current_build() == "bedtime_v8e=20261122" and "a warm image" in V8.ending_block(7) and "child's own act solves it" in V8.ending_block(7) and "is answered by Page 6. Page 7 is the happy result" in V8.editor_checklist(), "BEDTIME_V8F=0 (tests only) gives back v8e")
 os.environ.pop("BEDTIME_V8F"); Q._ALLOW_OLD_VERSIONS = False

@@ -1334,9 +1334,15 @@ class StoryService:
 
         if title and pattern.search(str(title)):
             return "moral_leak_in_title"
+        # 2 Dec 2026 (c): Bedtime also catches close forms ("bravely" for bravery, "shared" for sharing).
+        close = _v8mod.moral_close_forms(moral) if self._v8_applies(request) else []
+        close_pattern = (re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w) for w in close) + r")(?!\w)", re.IGNORECASE)
+                         if close else None)
         for index, page in enumerate(pages or [], start=1):
             if pattern.search(str(page or "")):
                 return f"moral_leak_in_page_{index}"
+            if close_pattern and close_pattern.search(str(page or "")):
+                return f"moral_close_form_in_page_{index}"
         return None
 
     def _select_living_world_episode_seed(self, request: GenerateStoryRequest, context: Optional[dict] = None) -> Optional[dict]:
@@ -8533,7 +8539,10 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
                     thinking = 0
                 try:
                     try:
-                        response = await self._plan_call(request, attempt_prompt, thinking, plan_backup)
+                        if bedtime_v8 and plan_attempt == 1 and not plan_backup and _v8mod.v8f_enabled():
+                            response, thinking, plan_backup = await self._plan_race(request, attempt_prompt)
+                        else:
+                            response = await self._plan_call(request, attempt_prompt, thinking, plan_backup)
                     except asyncio.TimeoutError:
                         raise
                     except Exception as backup_exc:
@@ -8603,6 +8612,41 @@ MORAL LEAK REPAIR — NON-NEGOTIABLE:
             print(f"[QUALITY] story_plan_failed error={str(exc)[:200]}")
         finally:
             _quality.trace_set(request, "plan_ms", int((time.time() - t_start) * 1000))
+
+    async def _plan_race(self, request: GenerateStoryRequest, prompt: str):
+        """Bedtime: the main model plans with thinking; if it is still going after PLAN_RACE_AFTER_SECONDS (or fails),
+        the backup starts too, with thinking. The first good plan wins. Returns (response, thinking, used_backup)."""
+        main_thinking = _quality.plan_thinking_budget()
+        backup_thinking = _quality.PLAN_BACKUP_THINKING_BUDGET
+        main = asyncio.ensure_future(self._plan_call(request, prompt, main_thinking, False))
+        done, _ = await asyncio.wait({main}, timeout=_quality.PLAN_RACE_AFTER_SECONDS)
+        if main in done and main.exception() is None:
+            return main.result(), main_thinking, False
+        _quality.trace_event(request, "plan_race_backup_started", main_failed=main in done)
+        backup = asyncio.ensure_future(self._plan_call(request, prompt, backup_thinking, True))
+        pending = {t for t in (main, backup) if not t.done()}
+        try:
+            while pending:
+                done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    if task.exception() is None:
+                        if task is backup:
+                            _quality.mark_slow_evening(request, "plan")
+                            _quality.trace_event(request, "plan_slow_backup", attempt=1, model=_quality.slow_backup_model(), race=True)
+                            return task.result(), backup_thinking, True
+                        _quality.trace_event(request, "plan_race_main_won")
+                        return task.result(), main_thinking, False
+            if backup.done() and isinstance(backup.exception(), Exception) and not isinstance(backup.exception(), asyncio.TimeoutError):
+                # The backup refused thinking: one fast plan on it without thinking.
+                _quality.trace_event(request, "plan_backup_thinking_error", error=str(backup.exception())[:120])
+                return await self._plan_call(request, prompt, 0, True), 0, True
+            raise asyncio.TimeoutError()
+        finally:
+            for task in (main, backup):
+                if not task.done():
+                    task.cancel()
+                elif not task.cancelled():
+                    task.exception()  # mark as retrieved
 
     async def _plan_call(self, request: GenerateStoryRequest, prompt: str, thinking: int, backup: bool):
         """One plan call. backup=True (Bedtime slow evening): the backup model (short thinking on the first try)."""
@@ -9060,7 +9104,8 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                 payoff = ("Make it the big-moment page: show the child's idea working and the Page 1 want coming true, with the child at "
                           "the centre, then one last delight (a surprise, a laugh or a reward) that only happens because of what the child did, "
                           f"never an action replayed from earlier, made from things already in the story, so the page has at least {final_min} words. "
-                          "Don't end on the child only sitting, resting, watching or sharing a snack. End with: The End.")
+                          "Don't let the child only sit, rest, watch or share a snack instead of the big moment; one or two calm lines "
+                          "after it that echo Page 1 are good. End with: The End.")
                 existing = next((t for t in forced if t["page"] == expected_pages), None)
                 if existing:
                     # One clear brief, not two that pull against each other ("nothing new" vs "one last delight").

@@ -91,7 +91,8 @@ async def main():
         ending = (score.get("criteria") or {}).get("satisfying_ending")
         print(f"{title}  ({label})  {len(pages)} pages, {secs}s, score {score.get('overall')}, ending {ending}")
         block = [f"=== {title} ({label}) ===", f"Planned big moment: {plan.get('final_image')}",
-                 f"Score: {score.get('overall')}  ending: {ending}", notes, ""]
+                 f"Score: {score.get('overall')}  ending: {ending}", notes,
+                 "Scorer's notes: " + " | ".join(str(i) for i in (score.get("top_issues") or [])), ""]
         block += [f"Page {i}: {p}\n" for i, p in enumerate(pages, start=1)]
         out.append("\n".join(block) + "\n")
     path = os.path.join(ROOT, "live_endings_output.txt")

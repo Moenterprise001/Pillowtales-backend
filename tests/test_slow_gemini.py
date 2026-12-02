@@ -180,6 +180,24 @@ check("plan_backup_thinking_error" in ev and tr.get("plan_status") == "ok", "bac
 Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS = _plan_orig
 Q.reset_slow_window()
 
+# 13. 2 Dec (c): the plan race. The main model is slow -> after PLAN_RACE_AFTER_SECONDS the backup starts (with thinking) and wins.
+_pr = (Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_RACE_AFTER_SECONDS)
+Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_RACE_AFTER_SECONDS = 5.0, 0.3
+os.environ["FAKE_SLOW_PRIMARY"] = "2.0:plan"
+THINKING.clear()
+d, pages, tr = run(childName="Zoe", age=8, theme="space", moral="kindness")
+os.environ.pop("FAKE_SLOW_PRIMARY")
+ev = [e.get("event") for e in (tr.get("events") or [])]
+check("plan_race_backup_started" in ev and "plan_slow_backup" in ev and "plan_thinking_timeout" not in ev, f"race: the backup starts early and wins ({ev[:4]})")
+check(tr.get("plan_thinking_budget") == Q.PLAN_BACKUP_THINKING_BUDGET and (tr.get("plan_ms") or 99999) < 1900, f"race: the winning plan had thinking and came before the slow main model ({tr.get('plan_ms')} ms)")
+check(Q.slow_window_open() and len(pages) == 7 and tr.get("plan_status") == "ok", "race: the slow window opens, plan ok, 7 pages")
+Q.reset_slow_window()
+d, pages, tr = run(childName="Zoe", age=8, theme="space", moral="kindness")
+ev = [e.get("event") for e in (tr.get("events") or [])]
+check(not any(e.startswith("plan_race") for e in ev) and tr.get("plan_thinking_budget") == Q.plan_thinking_budget(), "race: a fast main model never starts the backup")
+Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_RACE_AFTER_SECONDS = _pr
+Q.reset_slow_window()
+
 # 12. The scorer: on a slow day it scores on the backup; a slow main model gets one try on the backup.
 _orig_gen = StoryService._generate_content_sync
 SCORED = []

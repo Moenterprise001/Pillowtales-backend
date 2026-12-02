@@ -45,8 +45,8 @@ def v8e_enabled() -> bool:
     return v8d_enabled() and Q.bedtime_switch_on("BEDTIME_V8E")
 
 
-V8F_BUILD = "bedtime_v8f=20261202b"  # 1 Dec: close first; 2 Dec: big moment on Page 7; 2 Dec (b): a middle that moves, listen-only
-V8F_RUBRIC = "v8f-20261202b"
+V8F_BUILD = "bedtime_v8f=20261202c"  # 2 Dec: Page 7 big moment; (b) middle, listen-only; (c) a fair answer, the child's last moment, circle ending
+V8F_RUBRIC = "v8f-20261202c"
 
 
 def v8f_enabled() -> bool:
@@ -81,8 +81,10 @@ V8F_FINAL_PAGE = (
     "  2. Then ONE LAST DELIGHT that only happens because of what the child did: a surprise, a laugh or a reward, made\n"
     "     from characters and things already in the story. It has NOT happened before in this story (never the same\n"
     "     action replayed). Use the plan's payoff if it names one.\n"
-    "  The child is in the final lines: what the child does, says or gets. A side character may share the moment but never\n"
-    "  takes it over while the child watches. It happens at the story's own time of day and need not be sleepy.\n"
+    "  The final moment belongs to the child: something the child does, says or gets (a laugh, a reward, a choice), never\n"
+    "  only waving, watching or smiling at something. A side character may share it but never takes it over.\n"
+    "  3. Then one or two calm, warm closing lines that echo Page 1, so the story closes like a circle and the listener\n"
+    "     feels safe and happy (settled, not asleep). It happens at the story's own time of day.\n"
     "- Never end on the child only sitting, resting or watching, or on sharing a snack or warm drink (unless that food\n"
     "  was the story's big idea). A quiet moment may come after the delight, never instead of it.\n"
     "- Page {final} is a full page: at least as long as the pages before it."
@@ -92,16 +94,24 @@ V8F_FINAL_PAGE = (
 # delight must be new, not a replay.
 V8F_PLAN_FINAL = ("- final_image: the Page 7 BIG MOMENT, written as what happens, in one or two sentences: the child's idea works\n"
                   "  and the Page 1 want comes true, then one last delight (a surprise, a laugh or a reward) that only happens\n"
-                  "  because of what the child did. The child is at the centre of it, not a side character. It has not happened\n"
+                  "  because of what the child did. The child is at the centre of it and has the final moment (not waving or\n"
+                  "  watching), not a side character. It has not happened\n"
                   "  earlier in the story, at the story's own time of day. Never the child only sitting, resting, watching or\n"
                   "  sharing a snack, and never a description of a scene.")
 EDITOR_V8F = """- The last page: flag it if the child's idea had already fully worked before it, so the last page is only
   aftermath (fix the page before it to end just before success, and move the success here); if it does not show the
   Page 1 want coming true; if the last moment belongs to a side character while the child watches; if its last delight
-  replays an earlier action or is missing; or if it ends with the child only sitting, resting, watching or sharing a snack.
+  replays an earlier action or is missing; or if the child only sits, rests, watches or shares a snack INSTEAD of a big
+  moment (a calm closing line or two AFTER the child's own moment is good: it is the circle ending).
 - Pages 3 to 5: flag a page that repeats the action of the page before (the same try again with more effort or more
   helpers, the same search for one more clue). Fix it by turning it into a surprise that changes the problem.
 - The story never asks the listener to say, do, guess or repeat anything; flag any line that does.
+- Flag anything the child does that a listener could copy and get hurt doing (climbing on roofs or stacked
+  furniture, hot water, stoves, fire, sharp tools); fix it with a safe way to do the same thing.
+- Flag a climax that works because of a rule or fact not set up by Page 2, or where helpers do the work while the
+  child watches; flag any line where a character says, decides or names the moral out loud.
+- Flag the last page if the child only waves, watches or smiles in the final moment, or if it does not end with a
+  calm, warm line or two that echo Page 1.
 """
 
 
@@ -411,6 +421,24 @@ def clean_vocabulary(text: str) -> str:
     return text
 
 
+MORAL_CLOSE_FORMS = {
+    "bravery": ["brave", "bravely", "braver", "bravest"],
+    "courage": ["courageous", "courageously"],
+    "patience": ["patient", "patiently"],
+    "honesty": ["honest", "honestly"],
+    "sharing": ["share", "shared", "shares"],
+    "gratitude": ["grateful", "gratefully"],
+    "kindness": ["kindly"],
+}
+
+
+def moral_close_forms(moral: str) -> List[str]:
+    return MORAL_CLOSE_FORMS.get(str(moral or "").strip().casefold(), []) if v8f_enabled() else []
+
+
+_MORAL_WORDS_OFF_LISTS = [", brave", ", promise", ", patient", ", share"]
+
+
 def language_block(age: Any, vocabulary_block: str = "") -> str:
     """Reading level for this age only: the vocabulary standard plus one rhythm line."""
     try:
@@ -418,6 +446,10 @@ def language_block(age: Any, vocabulary_block: str = "") -> str:
     except Exception:
         a = 0
     vocab = clean_vocabulary(vocabulary_block)
+    if v8f_enabled():
+        # 2 Dec 2026 (c): "brave", "patient", "promise" and "share" are moral words; never recommend them.
+        for word in _MORAL_WORDS_OFF_LISTS:
+            vocab = vocab.replace(word + ",", ",").replace(word + ".", ".")
     return (
         f"LANGUAGE LEVEL (reading age {a}; never state the age in the story):\n"
         f"- {_RHYTHM[band(age)]}\n"
@@ -458,6 +490,7 @@ def story_rules_block(request: Any, moral_requested: bool, moral: Any) -> str:
     moral_line = (
         f"- MORAL: {moral}. It is private. Never use the moral word or explain the lesson; show it only through one real\n"
         "  choice and its consequence by Page 6. With all commentary removed, the actions alone must make it clear."
+        + ((" Also never use: " + ", ".join(moral_close_forms(moral)) + ".") if moral_close_forms(moral) else "")
         if moral_requested else
         "- No moral was requested: do not invent a lesson."
     )
@@ -650,6 +683,20 @@ def inject_hook(prompt: str, hook: str) -> str:
 
 
 V8D_BEATS = (" Each beat is one clear picture,\n  and no two beats use the same action (the same fall, trip, chase or mistake).")
+# 2 Dec 2026 (c): live stories solved things with rules invented at the climax ("a reverse sneeze shrinks him"), let a
+# crowd of neighbours do the work, announced the moral ("he decided to share it"), had a title the story ignored ("The
+# Garden Compass" with no compass) and wrecked a clinic at bedtime.
+V8F_PLAN_RULES = """
+- A FAIR ANSWER: why the child's idea works is shown or hinted on Page 1 or 2, so a listener could say "of course!"
+  afterwards. Never a rule, power or fact invented at the climax. Say it in childs_decisive_act in one plain sentence.
+- THE CHILD DOES IT: no crowd, adult or group of helpers does the work at the climax; they may cheer or help a little.
+- THE MORAL IS SHOWN: the moral lives in what the child chooses and does; no character says it, decides it out loud or
+  names it, and the story never uses the moral word or its close forms.
+- BEDTIME-SIZED TROUBLE: trouble is funny and fixable; nothing is smashed, wrecked or lost for ever, and no one is hurt.
+- NOTHING TO COPY THAT COULD HURT: the child never does something a listener could copy and get hurt doing: no
+  climbing on roofs, ledges or stacked furniture, no hot water, stoves, fire, sharp tools or medicines, no going off
+  alone at night. Magic and story creatures may do impossible things; the child stays safe in ways a parent would."""
+
 V8F_BEATS = (" The Page 3, 4 and 5 beats are three different kinds of event: a try\n  that goes wrong, a surprise that changes the problem, the big near-miss; never the same action again with more\n  effort, more helpers or one more clue.")
 V8D_JUDGE = ("- Easy to picture and read aloud: prefer the candidate a parent could read aloud smoothly and a child could see in their\n"
              "  head, page by page.\n")
@@ -767,6 +814,7 @@ def build_plan_prompt(request: Any, title: str, page_one: str, moral_requested: 
         shape_part = ""
     moral_line = (
         f"- Private moral: {moral}. The child's decisive act shows it through action and consequence; nobody names or explains it."
+        + ((" The story never uses these words: " + ", ".join([str(moral)] + moral_close_forms(moral)) + ".") if moral_close_forms(moral) else "")
         if moral_requested else "- No moral was requested."
     )
     none_ok = ("hidden_explanation, child_flaw, comic_trait and signature_delight may be \"none\"; leave them out "
@@ -816,7 +864,7 @@ PLAN RULES:
 - Keep Page 1 facts exactly. No new important character after Page 4; keep within the cast in the design above.
 - THEME: "{theme}" is literally present and matters (a princess theme needs a real princess; dragons need a real dragon).
 - TITLE: honour every word of the title (if it says "grumpy", someone is truly grumpy and we learn why).
-- Everything the child uses on Page 6 is already seen in Page 1 or an earlier beat.
+- Everything the child uses on Page 6 is already seen in Page 1 or an earlier beat.{V8F_PLAN_RULES if v8f_enabled() else ""}
 - NAMES: no new character may use a name from the avoid list below; a plan that uses one is rejected.
 - FAMILY: only family the parent added; never invent the child's mum, dad, grandparents, siblings, aunts, uncles or
   cousins, in any field. Use a story character, the child's own memory or habit, or a favourite toy instead.
@@ -942,6 +990,8 @@ PLAN_CHECK_KEYS_V8E_EXTRA = [
 
 
 PLAN_CHECK_KEYS_V8F_EXTRA = [
+    ("fair_answer", True, "Why the child's idea works is shown or hinted on Page 1 or 2 (a listener could say 'of course!'); it does not depend on a rule, power or fact first mentioned at the climax, and no crowd or group of helpers does the work."),
+    ("title_honoured", True, "Every important word of the title is in the story and matters (a 'compass' title needs a real compass that matters)."),
     ("middle_varied", True, "The Page 3, 4 and 5 beats are three different kinds of event (a try that goes wrong, a surprise that changes the problem, the big near-miss); none repeats the action of the beat before with more effort, more helpers or one more clue."),
 ]
 
@@ -1065,8 +1115,10 @@ SCORE_CRITERIA_V8F = [
     (key, ("The ending: the big moment lands on the final page (the child's idea works there and the Page 1 want comes "
            "true, with the child at the centre), then one last delight that comes from what the child did; complete, no "
            "cliffhanger, not sleepy. If everything was already solved before the final page, so it is only aftermath, or "
-           "the last moment belongs to a side character while the child watches, this scores 7 at most. An ending that just "
-           "stops, or ends with the child only sitting, resting, watching or sharing a snack, scores 7 at most; a last page "
+           "the last moment belongs to a side character while the child watches, this scores 7 at most; a child who only waves, "
+           "watches or smiles in the final lines scores 8 at most. An ending that just "
+           "stops, or where the child only sits, rests, watches or shares a snack instead of a big moment, scores 7 at most "
+           "(a calm closing line or two after the child's own moment, echoing Page 1, is good and is not marked down); a last page "
            "clearly shorter than the others scores 8 at most.") if key == "satisfying_ending"
           else (desc + " Doing the same thing again with more effort, more helpers or one more clue counts as repeating.") if key == "pacing"
           else desc)

@@ -1550,6 +1550,10 @@ PLAN_BACKUP_TIMEOUT_SECONDS = 20.0  # the plan on the backup model (no thinking)
 SLOW_WINDOW_SECONDS = 30 * 60
 PLAN_BACKUP_THINKING_BUDGET = 1024      # thinking tokens for a plan written on the backup model
 PLAN_BACKUP_THINKING_TIMEOUT_SECONDS = 18.0
+# 2 Dec 2026 (c): stories are spread out, so most were "the first after a quiet spell" and still waited 20 s for the
+# main model, then planned with no thinking. If the main model has not answered after this long, the backup starts too
+# (with thinking) and the first good plan wins.
+PLAN_RACE_AFTER_SECONDS = 8.0
 _SLOW_UNTIL = 0.0
 
 
