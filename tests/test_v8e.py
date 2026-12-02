@@ -1,5 +1,6 @@
 """v8e (22 Nov 2026): the solution must really work, the child is in charge, the ending fits its time and place.
 Run: python tests/test_v8e.py <backend>"""
+import os as _os; _os.environ["BEDTIME_V8G"] = "0"  # this file checks v8f/v8e (v8g is the default since 2 Dec)
 import asyncio, os, sys, random
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ["BEDTIME_V8"] = "1"; os.environ.pop("BEDTIME_V8D", None); os.environ.pop("BEDTIME_V8E", None)

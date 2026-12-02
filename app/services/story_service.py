@@ -6758,9 +6758,9 @@ COMPANION:
 CHARACTERS:
 - {blocks['character_instruction']}
 
-{_v8mod.TROPE_BANS_V8}
+{_v8mod.trope_bans()}
 
-{_v8mod.OUTLINE_INSTRUCTIONS}
+{_v8mod.outline_instructions()}
 
 JSON ONLY:
 {{"title":"<a short, specific title>","pages":["page 1 text"],"outline":{{"want":"...","solution_object":"...","solution_seen_on_page":2,"big_moment":"...","ending":"...","time_of_day":"...","plot_shape":"..."}}}}
@@ -7354,7 +7354,7 @@ Return ONLY valid JSON:
             + _v8mod.voice_block(age) + "\n\n"
             + _v8mod.peril_block(age) + "\n\n"
             + _v8mod.story_rules_block(request, self._moral_requested(request), request.moral) + "\n\n"
-            + _v8mod.TROPE_BANS_V8 + "\n"
+            + _v8mod.trope_bans() + "\n"
             + ("\n" + _quality.pronoun_block(request) if _quality.pronoun_block(request) else "")
             + ("\n" + comfort + "\n" if comfort else "")
         )
@@ -7393,7 +7393,8 @@ Return ONLY valid JSON:
             ending = _v8mod.ending_block(intended_final_page)
         elif final_page_number == intended_final_page - 1:
             ending = (_v8mod.ending_block(intended_final_page).split("\n- Page " + str(intended_final_page) + ":")[0]
-                      + f"\n- Leave Page {intended_final_page} for the happy result only.")
+                      + (f"\n- Leave Page {intended_final_page} for the big moment." if _v8mod.v8g_enabled()
+                         else f"\n- Leave Page {intended_final_page} for the happy result only."))
         else:
             ending = _v8mod.NOT_FINAL_BLOCK
         page_map = _v8mod.page_map_block(self._v8_plot_shape(request), age, range(next_page_number, final_page_number + 1))
@@ -9099,6 +9100,8 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
         if complete and self._v8_applies(request) and _v8mod.v8f_enabled():
             # v8f: a last page under the age's length can't carry the payoff; send it back with the payoff brief.
             final_min = self._standard_bedtime_page_budget(request.age, 7, request.storyLanguageCode).get("target_min")
+            if _v8mod.v8g_enabled():
+                final_min = _v8mod._G().final_page_min(final_min)  # v8g: "about as long as the other pages"
             short = None if str(request.storyLanguageCode or "en").lower().startswith("ja") else _v8mod.final_page_short(pages[-1], final_min)
             if short:
                 payoff = ("Make it the big-moment page: show the child's idea working and the Page 1 want coming true, with the child at "

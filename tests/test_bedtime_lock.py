@@ -26,7 +26,7 @@ Q._ALLOW_OLD_VERSIONS = False  # the lock checks Bedtime exactly as a server run
 PARITY = [a.split("=", 1) for a in sys.argv if a.startswith("--parity=")]  # tests only: --parity=BEDTIME_V8F=0
 
 GOLDEN = os.path.join(os.path.dirname(__file__), "bedtime_lock_golden.json")
-EXPECTED_BUILD = "bedtime_v8f=20261202c"
+EXPECTED_BUILD = "bedtime_v8g=20261202"  # 2 Dec 2026: owner signed off v8g ("make it happen")
 EXPECTED_DRAFT_MODEL = "gemini-3.1-pro-preview"
 CHILDREN = [  # ages 2-12, boy/girl, moral/no moral, comfort, custom theme
     dict(childName="Ana", age=2, theme="animals", moral=""),
@@ -36,7 +36,7 @@ CHILDREN = [  # ages 2-12, boy/girl, moral/no moral, comfort, custom theme
     dict(childName="Zoe", age=8, theme="space", moral="kindness", customTheme="my tummy hurts"),
     dict(childName="Liam", age=12, theme="adventure", moral=""),
 ]
-SETTINGS = list(Q.BEDTIME_LOCKED_SWITCHES) + ["GEMINI_DRAFT_MODEL"]
+SETTINGS = list(Q.BEDTIME_LOCKED_SWITCHES) + ["GEMINI_DRAFT_MODEL", "BEDTIME_V8G"]  # v8g off switch: the lock always checks the default
 
 
 def clear_settings():

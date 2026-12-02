@@ -1873,6 +1873,12 @@ EDITOR_CHECKLIST = """- Family: no invented family for the child (mum, dad, gran
   a note or inscription giving the answer, "shimmering/whispering/iridescent/velvety")."""
 
 
+def _editor_age_standard(text: str) -> str:
+    """v8g: the editor checks words against the same list the writer gets (moral words off it)."""
+    v8 = _v8()
+    return v8._G().editor_age_standard(text) if (v8 and v8._G()) else text
+
+
 def build_editor_prompt(request: Any, title: str, pages: List[str], plan: Optional[dict], age: int,
                         moral_requested: bool, age_standard: str = "", final_page_number: Optional[int] = None) -> str:
     theme = getattr(request, "customTheme", None) or getattr(request, "theme", "")
@@ -1894,7 +1900,7 @@ PLAN THE STORY WAS WRITTEN FROM:
 
 CHECKLIST:
 {_v8().editor_checklist() if _v8() else EDITOR_CHECKLIST}
-{("AGE STANDARD:" + chr(10) + age_standard.strip()) if age_standard else ""}
+{("AGE STANDARD:" + chr(10) + _editor_age_standard(age_standard).strip()) if age_standard else ""}
 
 DRAFT:
 {story}

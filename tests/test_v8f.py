@@ -1,5 +1,6 @@
 """v8f (28 Nov 2026): the last page is a payoff (result + one last delight), never a quiet sit-and-watch, and a
 last page under the age's length is sent back. Run: python tests/test_v8f.py <backend folder>"""
+import os as _os; _os.environ["BEDTIME_V8G"] = "0"  # this file checks v8f/v8e (v8g is the default since 2 Dec)
 import asyncio, os, sys, random, json
 sys.path.insert(0, os.path.dirname(__file__))
 from harness import *

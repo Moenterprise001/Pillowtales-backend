@@ -55,7 +55,22 @@ def v8f_enabled() -> bool:
     return v8e_enabled() and Q.bedtime_switch_on("BEDTIME_V8F")
 
 
+def v8g_enabled() -> bool:
+    """v8g (2 Dec 2026): one story recipe, fun first (see story_v8g.py). On by default; BEDTIME_V8G=0 is the emergency
+    off switch (back to v8f exactly)."""
+    from app.services import story_v8g as G
+    return v8f_enabled() and G.switch_on()
+
+
+def _G():
+    """The v8g module when v8g is on, else None."""
+    from app.services import story_v8g as G
+    return G if v8g_enabled() else None
+
+
 def current_build() -> str:
+    if _G():
+        return _G().V8G_BUILD
     if v8f_enabled():
         return V8F_BUILD
     return V8E_BUILD if v8e_enabled() else V8D_BUILD if v8d_enabled() else V8C_BUILD
@@ -152,6 +167,9 @@ def v8_enabled() -> bool:
 # 24 Nov 2026: Bedtime is locked to the signed-off version; the old settings can no longer switch it back.
 print(f"[BUILD] {current_build()} {Q.BEDTIME_LOCK_BUILD} (Bedtime locked: old versions cannot be switched on) "
       f"draft_model={Q.role_model('draft')}", flush=True)
+if os.getenv("BEDTIME_V8G") is not None and not v8g_enabled() and v8f_enabled():
+    print("[BUILD] NOTE: BEDTIME_V8G is set to off: Bedtime runs the previous version (v8f), not the fun-first "
+          "recipe (v8g). Delete the setting on Render to go back to v8g.", flush=True)
 for _name in Q.ignored_bedtime_switches():
     print(f"[BUILD] NOTE: {_name} is set to off in this server's settings; it is IGNORED (Bedtime is locked to "
           f"{current_build()}). You can delete it from Render.", flush=True)
@@ -339,6 +357,8 @@ def listen_only(text: str) -> str:
 
 
 def design_block(age: Any) -> str:
+    if _G():
+        return _G().recipe_block(age)
     b = band(age)
     return (
         f"STORY DESIGN FOR {BAND_LABEL[b]}:\n" + listen_only(_DESIGN[b]) + "\n"
@@ -389,6 +409,8 @@ def read_aloud_issue(text: str, age: Any) -> Optional[str]:
 
 
 def peril_block(age: Any) -> str:
+    if _G():
+        return ""  # v8g: safety and excitement are part of the recipe (ALWAYS)
     return (
         "ADVENTURE AND SAFETY:\n"
         "- Excitement and adventure are wanted: they are why children ask for PillowTales again. Use the excitement level\n"
@@ -446,6 +468,10 @@ def language_block(age: Any, vocabulary_block: str = "") -> str:
     except Exception:
         a = 0
     vocab = clean_vocabulary(vocabulary_block)
+    if _G():
+        for word in _MORAL_WORDS_OFF_LISTS:
+            vocab = vocab.replace(word + ",", ",").replace(word + ".", ".")
+        return _G().language_block(age, vocab)
     if v8f_enabled():
         # 2 Dec 2026 (c): "brave", "patient", "promise" and "share" are moral words; never recommend them.
         for word in _MORAL_WORDS_OFF_LISTS:
@@ -460,6 +486,8 @@ def language_block(age: Any, vocabulary_block: str = "") -> str:
 
 
 def voice_block(age: Any) -> str:
+    if _G():
+        return ""  # v8g: the voice is part of the recipe (FUN TO HEAR)
     return (
         "VOICE (how it sounds read aloud):\n" + listen_only(_HUMOUR[band(age)])
         + (("\n" + LISTEN_ONLY_V8F) if v8f_enabled() else "") + "\n"
@@ -485,6 +513,10 @@ TROPE_BANS_V8 = """WORN-OUT TROPES (never use; they are in too many recent stori
 - The usual shape: something fades, the first try fails, the child gives up a treasure, it glows again."""
 
 
+def trope_bans() -> str:
+    return _G().TROPES if _G() else TROPE_BANS_V8
+
+
 def story_rules_block(request: Any, moral_requested: bool, moral: Any) -> str:
     theme = getattr(request, "customTheme", None) or getattr(request, "theme", "")
     moral_line = (
@@ -494,6 +526,8 @@ def story_rules_block(request: Any, moral_requested: bool, moral: Any) -> str:
         if moral_requested else
         "- No moral was requested: do not invent a lesson."
     )
+    if _G():
+        return _G().story_rules_block(theme, moral_line)
     return f"""STORY RULES (each stated once):
 - THEME: "{theme}" is a real promise. Its central subject is literally in the story, affects the plot and meets the child early.
 - THE CHILD SOLVES IT: the child's own idea or action causes the solution {"(it starts on Page 6 and works on Page 7)" if v8f_enabled() else "on Page 6"}. Helpers may help or get it funnily
@@ -531,6 +565,8 @@ def shape_text(key: str, age: Any) -> str:
 
 def choose_shapes(age: Any, recent: Iterable[str] = (), count: int = 3) -> List[str]:
     """Shapes for this age the child has not heard recently. Ages 3-4 get only patterned shapes."""
+    if _G():
+        return []  # v8g: one shape for every story, the page map
     shapes = Q.choose_plot_shapes(int(age or 0), recent, count=12)
     if band(age) == "young":
         shapes = [s for s in shapes if s in _YOUNG_SHAPES]
@@ -541,6 +577,8 @@ def choose_shapes(age: Any, recent: Iterable[str] = (), count: int = 3) -> List[
 
 
 def shape_line(key: str, age: Any) -> str:
+    if _G():
+        return ""
     return f"PLOT SHAPE FOR THIS STORY: {key} - {shape_text(key, age)}"
 
 
@@ -569,6 +607,8 @@ def _page_map_text(p: int) -> str:
 
 
 def page_map_block(plot_shape: Optional[str], age: Any, pages: Iterable[int]) -> str:
+    if _G():
+        return _G().page_map_block(pages)
     pages = [p for p in pages if 2 <= p <= 7]
     if not pages:
         return ""
@@ -597,6 +637,8 @@ _OLD_FINAL_PAGE = """- Page {final}: the happy result of what the child did, a c
 
 
 def ending_block(final_page: int = 7) -> str:
+    if _G():
+        return _G().ending_block(final_page)
     prev_line = (f"- Page {final_page - 1}: the child's own idea goes into action, using something seen earlier, and every other question\n"
                  f"  is answered on the page, including any hidden explanation. The page ends just before it works.\n"
                  if v8f_enabled() else
@@ -668,7 +710,13 @@ OUTLINE_INSTRUCTIONS = """OUTLINE (private; return it with Page 1 so the whole s
 - plot_shape: the key of the plot shape given above."""
 
 
+def outline_instructions() -> str:
+    return _G().OUTLINE_INSTRUCTIONS if _G() else OUTLINE_INSTRUCTIONS
+
+
 def hook_block(hook: str) -> str:
+    if _G():
+        return _G().hook_block(Q.HOOK_TYPES.get(hook, hook))
     return (
         "HOOK FOR THIS STORY (use this kind of hook, made specific to this child, theme and world):\n"
         f"- {Q.HOOK_TYPES.get(hook, hook)}.\n"
@@ -710,9 +758,9 @@ def build_page1_judge_prompt(request: Any, candidates: List[Dict[str, Any]], age
         if not o:
             return "Outline: (none given)"
         return ("Outline: big idea: " + (o.get("big_idea") or "(none)") + " | wants " + o.get("want", "") + " | solves it with " + o.get("solution_object", "")
-                + f" (seen on Page {o.get('solution_seen_on_page')})" + " | big moment: " + o.get("big_moment", "")
+                + f" (seen on Page {o.get('solution_seen_on_page')})" + (" | near miss: " if _G() else " | big moment: ") + o.get("big_moment", "")
                 + " | ending: " + o.get("ending", "") + " | time: " + o.get("time_of_day", "")
-                + " | shape: " + str(c.get("_shape") or o.get("plot_shape") or ""))
+                + ("" if _G() else " | shape: " + str(c.get("_shape") or o.get("plot_shape") or "")))
 
     listing = "\n\n".join(
         f"CANDIDATE {i + 1}\nTitle: {c.get('title')}"
@@ -740,7 +788,7 @@ JUDGE THE WHOLE STORY:
   outline (many gadgets, helpers or places) loses to a simpler one, however clever.
 - Fun and excitement: a hook a child wants to follow, a big moment with real adventure for this age, real laughs.
 - The child has something to want or do and solves it with their own idea, using a thing seen on Page 1 or 2.
-- It hangs together: the ending fits Page 1, its time of day and its plot shape; every set-up pays off.
+- It hangs together: the ending fits Page 1{" and its time of day" if _G() else ", its time of day and its plot shape"}; every set-up pays off.
 - Fresh: an original premise, not a generic "found something, return it" set-up; the theme is literally present.
 - It fits the age: {design_block(age).splitlines()[0].replace('STORY DESIGN FOR ', '').rstrip(':').lower()} design and language.
 - Avoid candidates with overused names (Barnaby, Pip, Sparkle...) or overused title words (Whispering, Secret, Lost...).
@@ -791,10 +839,10 @@ def outline_block(outline: Optional[Dict[str, Any]], age: Any) -> str:
         + (f"- The big idea (keep it at the centre of every page): {outline.get('big_idea')}\n" if outline.get("big_idea") else "")
         + f"- The child wants: {outline.get('want')}\n"
         f"- Solved with: {outline.get('solution_object')} (seen on Page {outline.get('solution_seen_on_page')})\n"
-        f"- Big moment: {outline.get('big_moment')}\n"
-        f"- Ending: {outline.get('ending')}\n"
+        + (f"- Near miss (Page 5): {outline.get('big_moment')}\n" if _G() else f"- Big moment: {outline.get('big_moment')}\n")
+        + f"- Ending: {outline.get('ending')}\n"
         f"- Time of day: {outline.get('time_of_day')}\n"
-        + (f"- Plot shape: {shape} - {shape_text(shape, age)}\n" if shape_text(shape, age) else "")
+        + (f"- Plot shape: {shape} - {shape_text(shape, age)}\n" if shape_text(shape, age) and not _G() else "")
     )
 
 
@@ -819,7 +867,7 @@ def build_plan_prompt(request: Any, title: str, page_one: str, moral_requested: 
     )
     none_ok = ("hidden_explanation, child_flaw, comic_trait and signature_delight may be \"none\"; leave them out "
                "rather than add things to fill them, and never add a character, place or object just for a field")
-    return f"""You are the story editor for a seven-page PillowTales story. Page 1 is written and fixed. Plan Pages 2-7 so the
+    text = f"""You are the story editor for a seven-page PillowTales story. Page 1 is written and fixed. Plan Pages 2-7 so the
 finished story is one a child will ask for again tomorrow. Return only JSON matching the schema, written in English.
 
 STORY FACTS:
@@ -869,7 +917,7 @@ PLAN RULES:
 - FAMILY: only family the parent added; never invent the child's mum, dad, grandparents, siblings, aunts, uncles or
   cousins, in any field. Use a story character, the child's own memory or habit, or a favourite toy instead.
 
-{TROPE_BANS_V8}
+{trope_bans()}
 
 {Q.pronoun_block(request)}{(Q.comfort_theme_block(request) + chr(10) + chr(10)) if Q.comfort_theme_block(request) else ""}SELF-CHECK BEFORE ANSWERING (fix the plan if any answer is "no"):
 1. {"Does the child's own idea, started on Page 6, make it work on Page 7?" if v8f_enabled() else "Does the child's own act on Page 6 solve it?"}
@@ -880,6 +928,37 @@ PLAN RULES:
 5. {"Does the big moment (it works, the want comes true) happen on Page 7, with the child at the centre and nothing new added?" if v8f_enabled() else "Is Page 7 only the happy result, with nothing new?"}{(chr(10) + "6. Does the decisive act show the moral without anyone stating it?") if moral_requested else ""}
 {avoid_block}
 """
+    return _v8g_plan_text(text) if _G() else text
+
+
+# v8g: one meaning per word (Page 5 is the near miss), questions answered by Page 5, and the safety rules said once
+# (they are in the recipe's ALWAYS list).
+V8G_PLAN_EDITS = [
+    ("revealed aloud in a Page 2-6 beat", "revealed aloud in a Page 2-5 beat"),
+    ("- setback: the big moment, where it comes closest to going wrong.", "- setback: the near miss on Page 5, where it nearly goes wrong."),
+    ("each is answered in a specific Page 2-6 beat", "each is answered in a specific Page 2-5 beat"),
+    ("3. Is every question answered in a Page 2-6 beat?", "3. Is every question answered in a Page 2-5 beat?"),
+    ("the big near-miss", "the near miss"),
+    ("\n- BEDTIME-SIZED TROUBLE: trouble is funny and fixable; nothing is smashed, wrecked or lost for ever, and no one is hurt.", ""),
+    ("\n- NOTHING TO COPY THAT COULD HURT: the child never does something a listener could copy and get hurt doing: no\n"
+     "  climbing on roofs, ledges or stacked furniture, no hot water, stoves, fire, sharp tools or medicines, no going off\n"
+     "  alone at night. Magic and story creatures may do impossible things; the child stays safe in ways a parent would.", ""),
+]
+V8G_SPINE_EDITS = [
+    ("(reveal it on the page by Page 6)", "(reveal it on the page by Page 5)"),
+    ("\n- Big moment: ", "\n- Near miss (Page 5): "),
+    ("- Questions to answer by Page 6, in words", "- Questions to answer by Page 5, in words"),
+]
+
+
+def _apply_edits(text: str, edits: List[tuple]) -> str:
+    for old, new in edits:
+        text = text.replace(old, new)
+    return text
+
+
+def _v8g_plan_text(text: str) -> str:
+    return _apply_edits(text, V8G_PLAN_EDITS)
 
 
 def _real(value: Any) -> bool:
@@ -916,7 +995,8 @@ def plan_spine_block(plan: Optional[dict]) -> str:
                  + ("the payoff and last delight: " if v8f_enabled() else "final image: ") + f"{plan.get('final_image')}")
     lines.append(f"- Questions to answer by Page 6, in words the listener hears: {threads}")
     lines.append("- Page beats:")
-    return "\n" + "\n".join(lines) + "\n" + beats + "\n"
+    text = "\n" + "\n".join(lines) + "\n" + beats + "\n"
+    return _apply_edits(text, V8G_SPINE_EDITS) if _G() else text
 
 
 PLAN_PRECEDENCE_V8_OLD = (
@@ -931,6 +1011,8 @@ PLAN_PRECEDENCE_V8F = (
 
 
 def plan_precedence() -> str:
+    if _G():
+        return _G().PLAN_PRECEDENCE
     return PLAN_PRECEDENCE_V8F if v8f_enabled() else PLAN_PRECEDENCE_V8_OLD
 
 
@@ -1005,6 +1087,9 @@ def plan_check_keys() -> list:
     keys = PLAN_CHECK_KEYS_V8 + (PLAN_CHECK_KEYS_V8E_EXTRA if v8e_enabled() else [])
     if v8f_enabled():
         keys = [(k, req, PLAN_CHECK_V8F_REPLACE.get(k, d)) for k, req, d in keys] + PLAN_CHECK_KEYS_V8F_EXTRA
+    if _G():
+        keys = [(k, req, d.replace("Page 2-6 beat", "Page 2-5 beat").replace("the big near-miss", "the near miss"))
+                for k, req, d in keys]
     return keys
 
 
@@ -1150,6 +1235,8 @@ def _editor_core() -> str:
 
 
 def editor_checklist() -> str:
+    if _G():
+        return _G().EDITOR_CHECKLIST
     if v8f_enabled():
         return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + EDITOR_V8F + _editor_core()
     if v8e_enabled():

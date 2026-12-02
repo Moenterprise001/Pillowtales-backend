@@ -100,4 +100,5 @@ async def main():
         fh.write("\n".join(out))
     print(f"\nFull stories: {path}")
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
