@@ -1543,7 +1543,28 @@ def slow_backup_model() -> str:
 PLAN_BACKUP_TIMEOUT_SECONDS = 20.0  # the plan on the backup model (no thinking)
 
 
+# 2 Dec 2026: since the evening of 1 Dec the main model's thinking plan has timed out on EVERY story, so each story
+# lost 20 s and then planned on the backup with no thinking (flat payoffs, titles that don't match, odd names). A
+# timeout now marks the next 30 minutes as slow for every Bedtime story on this server: they start straight on the
+# backup, and the backup plan gets a short thinking budget. After 30 minutes the next story tries the main model again.
+SLOW_WINDOW_SECONDS = 30 * 60
+PLAN_BACKUP_THINKING_BUDGET = 1024      # thinking tokens for a plan written on the backup model
+PLAN_BACKUP_THINKING_TIMEOUT_SECONDS = 18.0
+_SLOW_UNTIL = 0.0
+
+
+def reset_slow_window() -> None:
+    global _SLOW_UNTIL
+    _SLOW_UNTIL = 0.0
+
+
+def slow_window_open() -> bool:
+    return time.time() < _SLOW_UNTIL
+
+
 def mark_slow_evening(request: Any, reason: str) -> None:
+    global _SLOW_UNTIL
+    _SLOW_UNTIL = time.time() + SLOW_WINDOW_SECONDS
     state = get_state(request)
     if not state.get("slow_evening"):
         state["slow_evening"] = reason
@@ -1551,7 +1572,12 @@ def mark_slow_evening(request: Any, reason: str) -> None:
 
 
 def slow_evening(request: Any) -> bool:
-    return bool(get_state(request).get("slow_evening"))
+    state = get_state(request)
+    if not state.get("slow_evening") and slow_window_open():
+        # A recent story on this server timed out: start this one on the backup too.
+        state["slow_evening"] = "recent"
+        trace_event(request, "slow_evening", reason="recent", model=slow_backup_model())
+    return bool(state.get("slow_evening"))
 MODEL_ROUTING_BUILD = "model_routing=20261110"
 
 _ROLE_ENV = {

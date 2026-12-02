@@ -48,7 +48,7 @@ async def _spy(self, *a, **k):
 StoryService._draft_editor_and_rewrite = _spy
 
 def run(**kw):
-    random.seed(42); CALLS.clear(); MODELS_USED.clear(); ROLES_USED.clear(); SEEN.clear()
+    random.seed(42); CALLS.clear(); MODELS_USED.clear(); ROLES_USED.clear(); SEEN.clear(); Q.reset_slow_window()
     repo = Repo(); svc = StoryService(repo); req = make_request(**kw)
     d = asyncio.run(svc.generate_story_first_page(req, None))
     asyncio.run(svc.complete_story_background(request=req, user_id="u1", story_id="s1", title=d["title"], current_pages=d["pages"],

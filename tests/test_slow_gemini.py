@@ -1,7 +1,7 @@
 """Slow Gemini (1 Dec 2026): Bedtime retries a slow call on the backup model, never leaves a story stuck after
 Page 1, and tries the backup model before the emergency Page 1. Story Worlds are untouched.
 Run: python tests/test_slow_gemini.py <backend folder>"""
-import asyncio, os, sys, random
+import asyncio, os, sys, random, time
 sys.path.insert(0, os.path.dirname(__file__))
 from harness import *
 from app.services import story_service as S
@@ -24,8 +24,10 @@ import app.services.story_quality as _q2
 for name in ("DRAFT_TIMEOUT_SECONDS", "DRAFT_TIMEOUT_SECONDS_SLOW"):
     if hasattr(_q2, name): setattr(_q2, name, 1.0)
 
+KEEP_WINDOW = False
 def run(**kw):
     random.seed(42); CALLS.clear(); MODELS_USED.clear(); ROLES_USED.clear()
+    if not KEEP_WINDOW: Q.reset_slow_window()
     repo = FakeRepo(); svc = StoryService(repo); req = make_request(**kw)
     d = asyncio.run(svc.generate_story_first_page(req, None))
     asyncio.run(svc.complete_story_background(request=req, user_id="u1", story_id="s1", title=d["title"], current_pages=d["pages"],
@@ -134,6 +136,76 @@ drafts = [m for r, h, m in ROLES_USED if r == "draft"]
 check(drafts and all(m == "primary" for m in drafts), f"slow evening: the Pages 3-7 draft stays on its own model ({drafts})")
 src = open(S.__file__).read()
 check('gen_role != "draft" and _quality.slow_evening(request)' in src, "a slow evening never moves the Pages 3-7 draft to the backup")
+
+# 10. 2 Dec: a timeout opens a 30-minute slow window: the NEXT story plans straight on the backup, with thinking.
+_plan_orig = (Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS)
+Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS = 0.4, 0.4, 3.0
+os.environ["FAKE_SLOW_PRIMARY"] = "1.5:plan"
+d, pages, tr = run(childName="Emily", age=6, theme="adventure", moral="kindness")
+check(Q.slow_window_open(), "a slow plan opens the slow window for the next stories")
+KEEP_WINDOW = True; THINKING.clear()
+d, pages, tr = run(childName="Zoe", age=8, theme="space", moral="kindness")
+KEEP_WINDOW = False
+ev = tr.get("events") or []
+check(any(e.get("event") == "slow_evening" and e.get("reason") == "recent" for e in ev), "the next story knows it is a slow window (reason: recent)")
+check(not any(e.get("event") == "plan_thinking_timeout" for e in ev), "the next story does not waste 20 s on the slow model first")
+plans = [m for r, h, m in ROLES_USED if h == "plan"]
+check(plans and all(m.startswith("backup:") for m in plans), f"the next story's plan is on the backup ({plans})")
+check(Q.PLAN_BACKUP_THINKING_BUDGET in THINKING and tr.get("plan_thinking_budget") == Q.PLAN_BACKUP_THINKING_BUDGET,
+      f"the backup plan gets a short thinking budget ({THINKING})")
+check(tr.get("plan_status") == "ok" and len(pages) == 7, "the next story: plan ok and 7 pages")
+# the window closes after 30 minutes -> the main model is tried again
+Q._SLOW_UNTIL = time.time() - 1
+check(not Q.slow_window_open(), "after 30 minutes the window is closed")
+os.environ.pop("FAKE_SLOW_PRIMARY")
+KEEP_WINDOW = True
+d, pages, tr = run(childName="Zoe", age=8, theme="space", moral="kindness")
+KEEP_WINDOW = False
+check(all(m == "primary" for r, h, m in ROLES_USED if h == "plan"), "after the window closes, plans go back to the main model")
+
+# 11. The backup refuses thinking (an error, not a timeout): the plan is still written, without thinking.
+_orig_gen = StoryService._generate_content_sync
+def _no_thinking(self, prompt, schema=None, max_tokens=None, thinking=None):
+    if Q.SLOW_BACKUP_MODEL_CTX.get() and thinking and prompt.startswith("You are the story editor"):
+        raise ValueError("thinking not supported by this model")
+    return _orig_gen(self, prompt, schema, max_tokens, thinking)
+StoryService._generate_content_sync = _no_thinking
+Q.mark_slow_evening(make_request(childName="X", age=6, theme="space", moral="kindness"), "test")
+KEEP_WINDOW = True
+d, pages, tr = run(childName="Emily", age=6, theme="space", moral="bravery")
+KEEP_WINDOW = False
+StoryService._generate_content_sync = _orig_gen
+ev = [e.get("event") for e in (tr.get("events") or [])]
+check("plan_backup_thinking_error" in ev and tr.get("plan_status") == "ok", "backup refuses thinking -> plan written without thinking")
+Q.PLAN_TIMEOUT_SECONDS, Q.PLAN_FAST_TIMEOUT_SECONDS, Q.PLAN_BACKUP_TIMEOUT_SECONDS = _plan_orig
+Q.reset_slow_window()
+
+# 12. The scorer: on a slow day it scores on the backup; a slow main model gets one try on the backup.
+_orig_gen = StoryService._generate_content_sync
+SCORED = []
+def _slow_scorer(self, prompt, *a, **k):
+    ctx = Q.GEN_CTX.get()
+    if ctx and ctx[0] == "scorer":
+        SCORED.append(Q.SLOW_BACKUP_MODEL_CTX.get() or "primary")
+        if not Q.SLOW_BACKUP_MODEL_CTX.get() and os.environ.get("SLOW_SCORER"):
+            import time as _t; _t.sleep(1.5)
+    return _orig_gen(self, prompt, *a, **k)
+StoryService._generate_content_sync = _slow_scorer
+_st = Q.SCORE_TIMEOUT_SECONDS; Q.SCORE_TIMEOUT_SECONDS = 0.5
+os.environ["SLOW_SCORER"] = "1"
+d, pages, tr = run(childName="Zoe", age=8, theme="space", moral="kindness")
+check(SCORED[:2] == ["primary", "gemini-3.6-flash"] and (tr.get("score") or {}).get("overall") is not None and tr.get("score_model") == "gemini-3.6-flash",
+      f"a slow scorer retries on the backup and the story is scored ({SCORED})")
+os.environ.pop("SLOW_SCORER"); SCORED.clear()
+os.environ["FAKE_SLOW_PRIMARY"] = "1.5:page1"
+d, pages, tr = run(childName="Emily", age=6, theme="princess", moral="patience")
+os.environ.pop("FAKE_SLOW_PRIMARY")
+check(SCORED == ["gemini-3.6-flash"] and (tr.get("score") or {}).get("overall") is not None, f"on a slow day the scorer goes straight to the backup ({SCORED})")
+SCORED.clear()
+d, pages, tr = run(childName="Zoe", age=8, theme="space", moral="kindness")
+check(SCORED == ["primary"] and "score_model" not in tr, f"a normal day: the scorer stays on the main model ({SCORED})")
+Q.SCORE_TIMEOUT_SECONDS = _st; StoryService._generate_content_sync = _orig_gen
+Q.reset_slow_window()
 
 print(f"\nFAILURES: {fails}" if fails else "\nFAILURES: none")
 sys.exit(1 if fails else 0)

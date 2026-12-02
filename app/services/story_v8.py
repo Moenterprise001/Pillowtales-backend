@@ -45,8 +45,8 @@ def v8e_enabled() -> bool:
     return v8d_enabled() and Q.bedtime_switch_on("BEDTIME_V8E")
 
 
-V8F_BUILD = "bedtime_v8f=20261202"  # 29 Nov: last laugh; 1 Dec: close first; 2 Dec: the big moment is on Page 7
-V8F_RUBRIC = "v8f-20261202"
+V8F_BUILD = "bedtime_v8f=20261202b"  # 1 Dec: close first; 2 Dec: big moment on Page 7; 2 Dec (b): a middle that moves, listen-only
+V8F_RUBRIC = "v8f-20261202b"
 
 
 def v8f_enabled() -> bool:
@@ -99,6 +99,9 @@ EDITOR_V8F = """- The last page: flag it if the child's idea had already fully w
   aftermath (fix the page before it to end just before success, and move the success here); if it does not show the
   Page 1 want coming true; if the last moment belongs to a side character while the child watches; if its last delight
   replays an earlier action or is missing; or if it ends with the child only sitting, resting, watching or sharing a snack.
+- Pages 3 to 5: flag a page that repeats the action of the page before (the same try again with more effort or more
+  helpers, the same search for one more clue). Fix it by turning it into a surprise that changes the problem.
+- The story never asks the listener to say, do, guess or repeat anything; flag any line that does.
 """
 
 
@@ -307,10 +310,28 @@ def read_aloud_block(age: Any) -> str:
     )
 
 
+_JOIN_IN_V8F = [
+    ("- A pattern the child can join in: a refrain, a sound, or three tries that build.",
+     "- A pattern the child comes to expect and enjoys hearing again: a refrain or a sound that comes back."),
+    ("time, so the child can join in.", "time, so the child recognises it and enjoys hearing it again."),
+    ("the refrain or sound the child can join in", "the refrain or sound the child enjoys hearing come back"),
+]
+LISTEN_ONLY_V8F = "- The child listens: the story never asks the listener to say, do, guess or repeat anything."
+
+
+def listen_only(text: str) -> str:
+    """2 Dec 2026 (owner): children listen, they don't join in. Refrains stay; nothing invites participation."""
+    if not v8f_enabled():
+        return text
+    for old, new in _JOIN_IN_V8F:
+        text = text.replace(old, new)
+    return text
+
+
 def design_block(age: Any) -> str:
     b = band(age)
     return (
-        f"STORY DESIGN FOR {BAND_LABEL[b]}:\n" + _DESIGN[b] + "\n"
+        f"STORY DESIGN FOR {BAND_LABEL[b]}:\n" + listen_only(_DESIGN[b]) + "\n"
         f"- Excitement level: {_PERIL[b]}.\n\n" + budget_block(age) + "\n\n" + imagination_block(age)
         + (("\n\n" + read_aloud_block(age)) if v8d_enabled() else "")
     )
@@ -408,7 +429,8 @@ def language_block(age: Any, vocabulary_block: str = "") -> str:
 
 def voice_block(age: Any) -> str:
     return (
-        "VOICE (how it sounds read aloud):\n" + _HUMOUR[band(age)] + "\n"
+        "VOICE (how it sounds read aloud):\n" + listen_only(_HUMOUR[band(age)])
+        + (("\n" + LISTEN_ONLY_V8F) if v8f_enabled() else "") + "\n"
         "- Write like an experienced children's author: specific, original, never generated-sounding, never imitating\n"
         "  a named author. One surprising, story-only detail beats three adjectives; at most two adjectives on a noun.\n"
         "- A real laugh from character on most pages: a habit, a misunderstanding, a comic contrast.\n"
@@ -497,7 +519,12 @@ DEFAULT_PAGE_MAP = {
     6: "The child solves it with their own idea, using what was seen earlier; every question is answered on this page.",
     7: "The happy result of what the child did, a callback, and a satisfying final moment.",
 }
+# 2 Dec 2026 (b): the middle repeated itself in about half the stories ("Thirsty Comets": pull, POP-FIZZ, still stuck,
+# three pages running; "Garden Compass": clue, then another clue). Pages 3-5 now each have a different job.
 V8F_PAGE_MAP = {
+    3: "A first try that goes wrong in a funny way and shows something new about the problem.",
+    4: "A surprise that changes the problem: it grows, moves, or turns out to be different from what everyone thought.",
+    5: "The big moment: the most exciting page, where it comes closest to going wrong.",
     6: "The child's own idea, using what was seen earlier: the child puts it into action; every other question is answered. "
        "The page ends just before it works.",
     7: "It works: the big moment. The Page 1 want comes true with the child at the centre, then one last delight.",
@@ -516,9 +543,13 @@ def page_map_block(plot_shape: Optional[str], age: Any, pages: Iterable[int]) ->
     lines = ["PAGE MAP:"]
     if desc:
         lines.append(f"- The plot shape sets Pages 2-5: {desc}")
-        lines.append("  Spread it across Pages 2-5 so each page is a new step, with the big moment (the most exciting point) on Page 4 or 5.")
+        if v8f_enabled():
+            lines.append("  Use it to colour Pages 2-5, but Pages 3, 4 and 5 are three different kinds of event (below): never the same\n"
+                         "  action again with more effort, more helpers or one more clue.")
+        else:
+            lines.append("  Spread it across Pages 2-5 so each page is a new step, with the big moment (the most exciting point) on Page 4 or 5.")
         for p in pages:
-            if p in (6, 7):
+            if p in ((3, 4, 5, 6, 7) if v8f_enabled() else (6, 7)):
                 lines.append(f"- Page {p}: {_page_map_text(p)}")
     else:
         for p in pages:
@@ -619,6 +650,7 @@ def inject_hook(prompt: str, hook: str) -> str:
 
 
 V8D_BEATS = (" Each beat is one clear picture,\n  and no two beats use the same action (the same fall, trip, chase or mistake).")
+V8F_BEATS = (" The Page 3, 4 and 5 beats are three different kinds of event: a try\n  that goes wrong, a surprise that changes the problem, the big near-miss; never the same action again with more\n  effort, more helpers or one more clue.")
 V8D_JUDGE = ("- Easy to picture and read aloud: prefer the candidate a parent could read aloud smoothly and a child could see in their\n"
              "  head, page by page.\n")
 
@@ -766,7 +798,7 @@ PLAN FIELDS (each idea once; {none_ok}):
   sign that the loss is coming closer, seen by Page 3 (not fading, dimming or going cold).
 - beats: exactly six strings, for Pages 2-7, 1-2 sentences each. Each beat starts with a NEW event that changes the
   situation, made from the characters and things already in the story; no beat only describes, gets ready or repeats
-  the problem, and no beat after Page 2 adds a new character, place or important object.{V8D_BEATS if v8d_enabled() else ""}{V8E_BEATS if v8e_enabled() else ""} Follow the page map below.
+  the problem, and no beat after Page 2 adds a new character, place or important object.{V8D_BEATS if v8d_enabled() else ""}{V8E_BEATS if v8e_enabled() else ""}{V8F_BEATS if v8f_enabled() else ""} Follow the page map below.
 - setback: the big moment, where it comes closest to going wrong.
 - solution_key: the one object, habit, skill or clue the child uses on Page 6 (the outline's solution);
   solution_planted_page: 1 or 2, where the listener first sees it.
@@ -774,7 +806,7 @@ PLAN FIELDS (each idea once; {none_ok}):
 - callback_detail: a Page 1 detail that returns on Page 7.
 {V8F_PLAN_FINAL if v8f_enabled() else "- final_image: the last image: happy and satisfying, at the story's own time of day."}
 - threads_to_close: every open question; each is answered in a specific Page 2-6 beat.
-- signature_delight: {_DELIGHT_BY_BAND[b]}, which returns on Page 7.
+- signature_delight: {listen_only(_DELIGHT_BY_BAND[b])}, which returns on Page 7.
 - child_flaw: a small, funny, believable flaw that makes the first try fail.
 - comic_trait: one side character's strong comic trait.
 {shape_part}
@@ -909,6 +941,10 @@ PLAN_CHECK_KEYS_V8E_EXTRA = [
 ]
 
 
+PLAN_CHECK_KEYS_V8F_EXTRA = [
+    ("middle_varied", True, "The Page 3, 4 and 5 beats are three different kinds of event (a try that goes wrong, a surprise that changes the problem, the big near-miss); none repeats the action of the beat before with more effort, more helpers or one more clue."),
+]
+
 PLAN_CHECK_V8F_REPLACE = {
     "child_causes_solution": "The Page 6 and Page 7 beats show the child's own idea causing the outcome; no adult, helper, creature, magic, luck or coincidence fixes, rescues or finishes it.",
     "page7_result_only": "The Page 7 beat is the big moment: the child's idea works there and the Page 1 want comes true with the child at the centre (not already finished on Page 6), then one last delight; nothing new (character, place, task or clue) arrives.",
@@ -918,7 +954,7 @@ PLAN_CHECK_V8F_REPLACE = {
 def plan_check_keys() -> list:
     keys = PLAN_CHECK_KEYS_V8 + (PLAN_CHECK_KEYS_V8E_EXTRA if v8e_enabled() else [])
     if v8f_enabled():
-        keys = [(k, req, PLAN_CHECK_V8F_REPLACE.get(k, d)) for k, req, d in keys]
+        keys = [(k, req, PLAN_CHECK_V8F_REPLACE.get(k, d)) for k, req, d in keys] + PLAN_CHECK_KEYS_V8F_EXTRA
     return keys
 
 
@@ -1031,7 +1067,9 @@ SCORE_CRITERIA_V8F = [
            "cliffhanger, not sleepy. If everything was already solved before the final page, so it is only aftermath, or "
            "the last moment belongs to a side character while the child watches, this scores 7 at most. An ending that just "
            "stops, or ends with the child only sitting, resting, watching or sharing a snack, scores 7 at most; a last page "
-           "clearly shorter than the others scores 8 at most.") if key == "satisfying_ending" else desc)
+           "clearly shorter than the others scores 8 at most.") if key == "satisfying_ending"
+          else (desc + " Doing the same thing again with more effort, more helpers or one more clue counts as repeating.") if key == "pacing"
+          else desc)
     for key, desc in SCORE_CRITERIA_V8E
 ]
 

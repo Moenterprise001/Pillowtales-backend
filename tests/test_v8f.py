@@ -23,8 +23,8 @@ def run(**kw):
     return [p for k, p in CALLS], CALLS[:], traces
 
 # labels
-check(V8.current_build() == "bedtime_v8f=20261202", "version label is bedtime_v8f=20261202")
-check(V8.current_rubric() == "v8f-20261202", "rubric is v8f-20261202")
+check(V8.current_build() == "bedtime_v8f=20261202b", "version label is bedtime_v8f=20261202b")
+check(V8.current_rubric() == "v8f-20261202b", "rubric is v8f-20261202b")
 
 # the brief
 eb = V8.ending_block(7)
@@ -79,12 +79,26 @@ p7 = [p[p.index("PAGE 7:"):].split("PAGE MAP:")[0] for p in rw if "PAGE 7:" in p
 check(bool(p7) and "Make it the big-moment page" in p7[0] and "nothing new added" not in p7[0], "the page 7 rewrite gets one consistent brief (no 'nothing new added' clash)")
 os.environ.pop("FAKE_DRAFT_FINAL_SHORT")
 
+# 2 Dec (b): a middle that moves, and the child only listens
+prompts, calls, _ = run(childName="Tom", age=3, theme="animals", moral="")
+plan3 = next(p for k, p in calls if k == "plan")
+cont3 = [p for k, p in calls if k == "continuation"]
+check("three different kinds of event" in plan3 and "more helpers or one more clue" in plan3, "middle: the planner makes Pages 3, 4 and 5 three different kinds of event")
+check(any("Page 4: A surprise that changes the problem" in p for p in cont3), "middle: the page writer gets a role for each of Pages 3-5")
+check(not any("can join in" in p for k, p in calls), "listen-only: no instruction asks for the child to join in")
+check(any("enjoys hearing" in p for p in cont3) and any("The child listens: the story never asks the listener" in p for p in cont3), "listen-only: refrains are heard, and nothing asks the listener to say or do anything")
+pc3 = [p for k, p in calls if k == "plan_check"]
+check(pc3 and "middle_varied" in pc3[0], "middle: the plan check checks the middle is varied")
+check("Pages 3 to 5: flag a page that repeats" in V8.editor_checklist() and "never asks the listener" in V8.editor_checklist(), "middle and listen-only: the editor flags repeats and join-in lines")
+check("more helpers or one more clue counts as repeating" in dict(V8.score_criteria())["pacing"], "middle: the scorer counts 'again, with more helpers' as repeating")
+
 # ages 0-2 and Story Worlds don't get it
 _, calls2, _ = run(childName="Ana", age=2, theme="animals", moral="")
 check(not any("BIG MOMENT" in p for k, p in calls2), "ages 0-2 are unchanged (no big-moment brief)")
 
 # switching v8f off gives v8e exactly (tests only)
 Q._ALLOW_OLD_VERSIONS = True; os.environ["BEDTIME_V8"] = "1"; os.environ["BEDTIME_V8F"] = "0"
+check("can join in" in V8.design_block(4) and "colour Pages 2-5" not in V8.page_map_block("escalating_tries", 6, range(2, 8)), "BEDTIME_V8F=0: v8e wording for the middle and refrains is untouched")
 check(V8.current_build() == "bedtime_v8e=20261122" and "a warm image" in V8.ending_block(7) and "child's own act solves it" in V8.ending_block(7) and "is answered by Page 6. Page 7 is the happy result" in V8.editor_checklist(), "BEDTIME_V8F=0 (tests only) gives back v8e")
 os.environ.pop("BEDTIME_V8F"); Q._ALLOW_OLD_VERSIONS = False
 

@@ -48,6 +48,7 @@ class MemoryRepo:
         self.client = types.SimpleNamespace(table=lambda name: _Table())
         self.updates = []
     def update(self, story_id, user_id, values):
+        values = dict(values); values["_t"] = time.time()
         self.updates.append(values); return values
     def count_since(self, *a, **k): return 0
     def count_all(self, *a, **k): return 0
@@ -58,6 +59,7 @@ async def one(kw):
     req = GenerateStoryRequest(userId="live-check", calmLevel="calm", **kw)
     t = time.time()
     first = await svc.generate_story_first_page(req, None)
+    t1 = time.time()  # Page 1 is on screen; the parent starts reading
     await svc.complete_story_background(request=req, user_id="live-check", story_id="live-check", title=first["title"],
                                         current_pages=first["pages"], companion=None,
                                         expected_pages=svc._intended_page_count(req))
@@ -67,7 +69,12 @@ async def one(kw):
     plan = tr.get("plan") if isinstance(tr.get("plan"), dict) else {}
     dr = tr.get("draft_revise") or {}
     events = ", ".join(e.get("event", "?") + (f"(p{e['page']})" if e.get("page") else "") for e in (tr.get("events") or []))
-    notes = (f"Behind the scenes: draft={dr.get('status')} draft_pages={dr.get('draft_pages')} "
+    def ready(n):
+        hit = next((u["_t"] for u in repo.updates if len(u.get("pages") or []) >= n), None)
+        return f"{hit - t1:.0f}s" if hit else "?"
+    notes = (f"Timing after Page 1 appeared ({int(t1 - t)}s to Page 1): Page 2 {ready(2)}, Page 3 {ready(3)}, Page 7 {ready(7)}; "
+             f"plan {tr.get('plan_ms')} ms, plan thinking {tr.get('plan_thinking_budget')}, plan {tr.get('plan_status')}\n"
+             f"Behind the scenes: draft={dr.get('status')} draft_pages={dr.get('draft_pages')} "
              f"page3_early={dr.get('page3_early')} rewritten={dr.get('rewritten_pages')} events=[{events}]")
     return first["title"], pages, plan, tr.get("score") or {}, int(time.time() - t), notes
 
