@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Iterable
 
-V8G_BUILD = "bedtime_v8g=20261202c"  # b: plan checks, passive-ending check; c: sound words are not counted as sentences
+V8G_BUILD = "bedtime_v8g=20261202d"  # b: plan checks, passive ending; c: sound words; d: water, grown-up words, objects, Spanish endings
 
 
 def switch_on() -> bool:
@@ -97,7 +97,8 @@ def recipe_block(age: Any) -> str:
 1. ALWAYS (never broken):
 - Safe to copy: the child never does anything a listener could copy and get hurt doing (no climbing on roofs, ledges
   or stacked furniture; no climbing ladders; no jumping or leaping off rocks, walls or furniture; no hot water, stoves,
-  fire, sharp tools or medicines; no going off alone at night). The child
+  fire, sharp tools or medicines; no going off alone at night; no leaning over or standing at the edge of deep water,
+  such as a river, pond, jetty or the sea). The child
   keeps a safe distance from dangerous wild animals. Story creatures and magic may do impossible things.
 - Bedtime-sized trouble: {_SAFE[b]}; nothing is wrecked or lost for ever, nobody is hurt, nobody is left frightened.
 - Only family the parent added; never invent a mum, dad, grandparent, sibling, aunt, uncle or cousin.
@@ -142,6 +143,8 @@ def recipe_block(age: Any) -> str:
 - {_RHYTHM[b]} Every sentence makes sense the first time it is heard. (Sound words such as "Boing!" are not counted
   as sentences.)
 - The odd thing stays exactly what it is from Page 1 to the end.
+- Things stay where they were last put, and with whoever last had them. When the child uses something seen earlier,
+  the child remembers it (never "spots" it as if it were new).
 - Everyday, concrete words a child of this age uses and can picture. No gadgets or technical words.
 - Never these worn-out words: shimmer, shimmering, glimmer, glowing, sparkle, sparkled, sparkling, sparkly, twinkling,
   iridescent, velvety, moonlit.
@@ -254,15 +257,18 @@ EDITOR_CHECKLIST = """- FUN TO HEAR (check this first; it matters most): would a
   that is flat: no sound to enjoy, nobody talking, nothing funny, no feeling we can hear, or words and ideas too old for
   this age (abstract words, rules that need explaining). The fix names what to add (a sound, a funny line of dialogue,
   the child's reaction) using only characters and things already in the story.
-- STORY LOGIC: flag anything that contradicts an earlier page (an object back where it was before, a fact that
-  changes), a set-up that never pays off (especially anything on Page 1), a page where the child only watches, and a
-  solution that would not really work by the story's own rules or depends on a fact first mentioned late.
+- STORY LOGIC: first follow every important object page by page: who has it and where it is. Flag a page where an
+  object is somewhere it could not be (in the child's pocket when a friend had it), is back after being used up or
+  moved, or is "found" again as if new. Also flag anything else that contradicts an earlier page, a set-up that never
+  pays off (especially anything on Page 1), a page where the child only watches, and a solution that would not really
+  work by the story's own rules or depends on a fact first mentioned late.
 - THE FLOW: Pages 3, 4 and 5 are three different kinds of event (a try that goes wrong, a surprise, the near miss),
   never the same action again. Page 6 ends just before the idea works. Page 7: it works and the Page 1 want comes true
   with the child at the centre, one new last delight, then one or two calm lines echoing Page 1. Flag the page before
   if the idea had already worked there (fix: end it just before success and move the success to Page 7), and flag
   Page 7 if the last delight is missing or replays an earlier action, or the child only watches at the end.
-- SAFE: flag anything the child does that a listener could copy and get hurt doing, touching a dangerous wild animal,
+- SAFE: flag anything the child does that a listener could copy and get hurt doing (including leaning over or standing
+  at the edge of deep water), touching a dangerous wild animal,
   invented family, or anything left frightening at the end.
 - READ ALOUD: flag a sentence a parent would stumble on or must read twice, or tangled action (who is holding what).
 - Flag any line that states the moral, or asks the listener to say, do, guess or repeat anything.
@@ -298,21 +304,71 @@ MIDDLE_VARIED = ("The Page 3, 4 and 5 beats are three different kinds of event (
 _PASSIVE_VERBS = r"(?:sat|sits|sitting|watched|watches|watching|smiled|smiles|grinned|grins|waved|waves|rested|rests|lay|yawned|looked\s+on|looked\s+up\s+at)"
 
 
-def passive_ending(text: str, child_name: str, gender: Any = None) -> Any:
-    """The child only sits, watches or smiles in one of the last two sentences (measured, no AI). Returns the reason or None."""
+_PASSIVE_VERBS_ES = (r"(?:se sentó|se sienta|se quedó (?:sentad[ao]|mirando|quiet[ao])|miró|miraba|mira|observó|observaba|"
+                     r"sonrió|sonreía|saludó con la mano|descansó|bostezó)")
+
+
+def passive_ending(text: str, child_name: str, gender: Any = None, language: str = "en") -> Any:
+    """The child only sits, watches or smiles in one of the last two sentences (measured, no AI). Returns the reason or None.
+    English and Spanish (d: 2 Dec 2026)."""
     from app.services import story_v8 as V8
+    lang = str(language or "en").lower()[:2]
+    if lang not in ("en", "es"):
+        return None
     name = str(child_name or "").strip()
     subjects = [re.escape(name)] if name else []
     g = str(gender or "").strip().lower()
-    subjects += ["She"] if g in {"girl", "female", "f"} else ["He"] if g in {"boy", "male", "m"} else ["She", "He"]
-    if not subjects:
-        return None
-    pattern = re.compile(r"^(?:Then |And |Finally,? |Now )?(?:" + "|".join(subjects) + r")\s+" + _PASSIVE_VERBS + r"\b")
+    if lang == "es":
+        subjects += ["Ella"] if g in {"girl", "female", "f"} else ["Él"] if g in {"boy", "male", "m"} else ["Ella", "Él"]
+        pattern = re.compile(r"^(?:Luego |Entonces |Y |Al final,? )?(?:" + "|".join(subjects) + r")\s+" + _PASSIVE_VERBS_ES + r"(?!\w)")
+        lazy = re.compile(r"\bfeliz de (?:solo |sólo )?(?:sentarse|descansar|mirar)\b", re.I)
+    else:
+        subjects += ["She"] if g in {"girl", "female", "f"} else ["He"] if g in {"boy", "male", "m"} else ["She", "He"]
+        pattern = re.compile(r"^(?:Then |And |Finally,? |Now )?(?:" + "|".join(subjects) + r")\s+" + _PASSIVE_VERBS + r"\b")
+        lazy = re.compile(r"\b(?:happy|content) to (?:just )?(?:sit|rest|watch)\b", re.I)
     for sentence in V8.sentences_of(text)[-2:]:
-        s = sentence.strip().lstrip("\"'\u201c\u2018")
-        if pattern.match(s):
+        s = sentence.strip().lstrip("\"'\u201c\u2018\u00ab\u00a1\u00bf ")
+        if pattern.match(s) or lazy.search(s):
             return f'the child only sits or watches at the end ("{s[:90]}")'
     return None
+
+
+# ---------------------------------------------------------------------------
+# v8g d (2 Dec 2026): grown-up words in stories for ages 3-6 (every real v8g story had a few: "frantically",
+# "skittered", "nestled", "lunged", "notch"). Measured, English only. A page with 2 or more is sent back to swap them;
+# a page already being rewritten gets the swap added to its fix.
+# ---------------------------------------------------------------------------
+
+GROWN_UP_WORDS = [
+    "frantic", "frantically", "skitter", "skittered", "skittering", "nestle", "nestled", "nestling", "lunge", "lunged",
+    "lunging", "notch", "mechanism", "inspection", "crystalised", "crystallised", "cascade", "cascaded", "cascading",
+    "formal", "rhythmic", "dangerously", "investigate", "investigated", "responsibility", "extraordinary", "magnificent",
+    "peculiar", "complicated", "astonished", "remarkable", "consequence", "tradition", "official", "cautious",
+    "cautiously", "suspicious", "suspiciously", "determined", "determination", "solution", "triumphantly", "reluctantly",
+    "hesitated", "immediately", "precisely", "exhausted", "furious", "glistening", "glistened", "dwindling", "shrouded",
+]
+_GROWN_UP_RE = re.compile(r"\b(" + "|".join(sorted(GROWN_UP_WORDS, key=len, reverse=True)) + r")\b", re.I)
+
+
+def grown_up_words(text: str, age: Any, language: str = "en") -> list:
+    """Words too old for ages 3-6 on this page (English only)."""
+    try:
+        a = int(age or 0)
+    except Exception:
+        return []
+    if not (3 <= a <= 6) or not str(language or "en").lower().startswith("en"):
+        return []
+    found = []
+    for m in _GROWN_UP_RE.finditer(str(text or "")):
+        w = m.group(1).lower()
+        if w not in found:
+            found.append(w)
+    return found
+
+
+def grown_up_fix(words: list) -> str:
+    return ("Swap these words for simple everyday ones a young child uses (keep everything else the same): "
+            + ", ".join(words) + ".")
 
 
 PASSIVE_ENDING_FIX = ("End with the child's own final moment: the child does or says something (a cheer, a laugh, a line of "

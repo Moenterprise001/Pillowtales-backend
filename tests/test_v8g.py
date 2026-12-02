@@ -102,6 +102,24 @@ check(V8.read_aloud_issue(night_vet_p3, 6) is None, "a page full of sound words 
 nine_real = " ".join(f"Emily walked to the old blue door number {i} and knocked twice." for i in range(10))
 check(V8.read_aloud_issue(nine_real, 6) is not None, "a page with 10 real sentences is still sent back")
 check('Sound words such as "Boing!" are not counted' in recipe, "the writer is told sounds don't count as sentences")
+# v8g d: water, objects, grown-up words, Spanish endings (2 Dec real stories)
+check("edge of deep water" in recipe, "safe to copy: no standing at the edge of deep water (Star Ferry jetty)")
+check("Things stay where they were last put" in recipe and "remembers it" in recipe,
+      "objects stay where they were put; the child remembers, never 'spots' as new (Shuffling Maze, Sky Painter)")
+ec2 = V8.editor_checklist()
+check("follow every important object page by page" in ec2 and "edge of deep water" in ec2,
+      "editor tracks objects page by page and checks water safety")
+check(bool(G.passive_ending("Maura cheered. Maura kicked off his boots, completely happy to just sit in the sweet-smelling straw.", "Maura", "boy")),
+      "ending check: 'happy to just sit' is sent back (Haystack Hop)")
+check(bool(G.passive_ending("El erizo volvió a casa. Emily se sentó en la hierba y sonrió.", "Emily", "girl", "es")),
+      "ending check (Spanish): 'Emily se sentó ... y sonrió' is sent back")
+check(G.passive_ending("Emily dio un salto de alegría y saludó con la mano cuando el autobús arrancó. El viaje continuaba, suave y tranquilo.", "Emily", "girl", "es") is None,
+      "ending check (Spanish): an active ending ('dio un salto de alegría') is kept")
+check(G.passive_ending("Emily sat down.", "Emily", "girl", "fr") is None, "ending check: other languages untouched")
+ferry = "Every star skittered away the second she lunged. The star nestled right between them."
+check(G.grown_up_words(ferry, 6) == ["skittered", "lunged", "nestled"], "grown-up words found for age 6 (Star Ferry)")
+check(G.grown_up_words(ferry, 8) == [] and G.grown_up_words(ferry, 6, "es") == [], "grown-up words: ages 3-6 and English only")
+check(G.grown_up_words("Emily hopped and giggled at the duck.", 6) == [], "simple words pass")
 os.environ["BEDTIME_V8G"] = "0"
 check(V8.read_aloud_issue(night_vet_p3, 6) is not None, "off switch: the old sentence count exactly")
 check("stakes_fit" not in [k for k, _, _ in V8.plan_check_keys()], "off switch: the old plan checks exactly")
@@ -125,7 +143,7 @@ check(G.editor_age_standard("words: clue, brave, hidden.") == "words: clue, hidd
 ec = V8.editor_checklist()
 check(ec.startswith("- FUN TO HEAR (check this first"), "the editor's first question is: is it fun to hear?")
 check(ec.count("check this first") == 1 and "most important" not in ec, "only one check claims to be first")
-check("contradicts an earlier page" in ec and "never pays off (especially anything on Page 1)" in ec,
+check("contradicts an earlier page" in " ".join(ec.split()) and "never pays off (especially anything on Page 1)" in " ".join(ec.split()),
       "the editor checks contradictions and Page 1 set-ups (the Quacking Crowns slips)")
 check("already worked there" in ec and "is missing" in ec, "the editor still flags an early win and a missing delight")
 check(V8.hook_block("misunderstanding").startswith("WHAT THE CHILD WANTS") and "One want only" in V8.hook_block("misunderstanding"),

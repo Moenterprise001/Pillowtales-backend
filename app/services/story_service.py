@@ -9118,9 +9118,10 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                 else:
                     forced.append({"page": expected_pages, "problem": "Weak ending: " + short + ".", "fix": payoff})
                 record["short_final_page"] = short
-        if complete and self._v8_applies(request) and _v8mod.v8g_enabled() and str(request.storyLanguageCode or "en").lower().startswith("en"):
-            # v8g b: the child must have the last moment, not sit and watch (measured on the last two sentences).
-            passive = _v8mod._G().passive_ending(pages[-1], request.childName, getattr(request, "gender", None))
+        if complete and self._v8_applies(request) and _v8mod.v8g_enabled() and str(request.storyLanguageCode or "en").lower()[:2] in ("en", "es"):
+            # v8g b: the child must have the last moment, not sit and watch (measured on the last two sentences; d: + Spanish).
+            passive = _v8mod._G().passive_ending(pages[-1], request.childName, getattr(request, "gender", None),
+                                                 str(request.storyLanguageCode or "en"))
             if passive:
                 existing = next((t for t in forced if t["page"] == expected_pages), None)
                 if existing:
@@ -9129,6 +9130,20 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                 else:
                     forced.append({"page": expected_pages, "problem": "Weak ending: " + passive + ".", "fix": _v8mod._G().PASSIVE_ENDING_FIX})
                 record["passive_ending"] = passive
+        if self._v8_applies(request) and _v8mod.v8g_enabled():
+            # v8g d: grown-up words for ages 3-6 (English). Added to a page already being rewritten; a page with 2+ is sent back.
+            for n in range(max(first_new, 3), len(pages) + 1):
+                words = _v8mod._G().grown_up_words(pages[n - 1], self._safe_child_age(request.age), str(request.storyLanguageCode or "en"))
+                if not words:
+                    continue
+                existing = next((t for t in forced if t["page"] == n), None)
+                if existing:
+                    existing["fix"] += " " + _v8mod._G().grown_up_fix(words)
+                elif len(words) >= 2 and len(record.get("grown_up_pages", [])) < 2:
+                    forced.append({"page": n, "problem": "Words too old for this age: " + ", ".join(words) + ".",
+                                   "fix": _v8mod._G().grown_up_fix(words)})
+                    record.setdefault("grown_up_pages", []).append(n)
+                record.setdefault("grown_up_words", {})[str(n)] = words
         forced = [t for t in forced if t["page"] > early_page]
         forced_pages = {t["page"] for t in forced}
         editor_extra = [t for t in targets if t["page"] not in forced_pages and t["page"] > early_page]
