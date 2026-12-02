@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Iterable
 
-V8G_BUILD = "bedtime_v8g=20261202b"  # b: plan checks for stakes/middle/final moment; passive-ending check
+V8G_BUILD = "bedtime_v8g=20261202c"  # b: plan checks, passive-ending check; c: sound words are not counted as sentences
 
 
 def switch_on() -> bool:
@@ -139,7 +139,8 @@ def recipe_block(age: Any) -> str:
 4. KEEP IT SIMPLE (so the listener never gets lost):
 - The whole story uses {_BUDGET[b]}. After Page 2 nothing new arrives: new events come from what is already there.
 - One clear picture per page: who is there, where, and the one thing that happens. If something moves, say where it goes.
-- {_RHYTHM[b]} Every sentence makes sense the first time it is heard.
+- {_RHYTHM[b]} Every sentence makes sense the first time it is heard. (Sound words such as "Boing!" are not counted
+  as sentences.)
 - The odd thing stays exactly what it is from Page 1 to the end.
 - Everyday, concrete words a child of this age uses and can picture. No gadgets or technical words.
 - Never these worn-out words: shimmer, shimmering, glimmer, glowing, sparkle, sparkled, sparkling, sparkly, twinkling,

@@ -396,10 +396,14 @@ def read_aloud_issue(text: str, age: Any) -> Optional[str]:
         return None
     lengths = [len(p.split()) for p in parts]
     problems = []
+    # v8g (2 Dec 2026): the recipe asks for sound words ("Boing!", "Snuffle!", "Oh no!"), and counting each one as a
+    # sentence sent fun pages back as "too long" (Night Vet's Tickle: Pages 3-7 held to 77 s). Sound words and short
+    # exclamations of up to 3 words don't count towards the page's sentence limit; real sentences still do.
+    counted = len(parts) - (sum(1 for n in lengths if n <= 3) if _G() else 0)
     # The writer is asked for the standard; the check allows a little over it (calibrated 21 Nov on the owner's
     # favourite, Jess and the Crown with Paws, which passes, and The Runaway Zebra Crossing, which does not).
-    if len(parts) > max_sentences + 2:
-        problems.append(f"{len(parts)} sentences (at most {max_sentences})")
+    if counted > max_sentences + 2:
+        problems.append(f"{counted} sentences (at most {max_sentences})")
     too_long = [n for n in lengths if n > longest + 2]
     if too_long:
         problems.append(f"{len(too_long)} sentence(s) over {longest} words (longest {max(too_long)})")

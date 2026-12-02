@@ -93,7 +93,17 @@ check(G.passive_ending("Chester polished the leaf. Zoe laughed, sitting back on 
       "ending check: an active final moment ('Zoe laughed, sitting back') is kept")
 check(G.passive_ending("The garden was calm. Emily cheered as the rocket flew.", "Emily", "girl") is None,
       "ending check: a cheering child is kept")
+# v8g c: sound words don't count as sentences (Night Vet's Tickle, 2 Dec: Page 3 held back, 3 needless rewrites)
+night_vet_p3 = ('"Maybe this is yours," Emily said to the owl. She tried to nudge the purple wool with the back-scratcher. '
+                'But her eager hands wobbled! Boing! The humming ball bounced straight into the tiny badger\'s bib. Snuffle! '
+                'The badger wiped his nose on a bandage in surprise, and the owl softly hooted a gentle laugh. Click-clack! '
+                'Oh no! The heavy clinic door latch shifted closer into place.')
+check(V8.read_aloud_issue(night_vet_p3, 6) is None, "a page full of sound words is not 'too long' (sounds don't count)")
+nine_real = " ".join(f"Emily walked to the old blue door number {i} and knocked twice." for i in range(10))
+check(V8.read_aloud_issue(nine_real, 6) is not None, "a page with 10 real sentences is still sent back")
+check('Sound words such as "Boing!" are not counted' in recipe, "the writer is told sounds don't count as sentences")
 os.environ["BEDTIME_V8G"] = "0"
+check(V8.read_aloud_issue(night_vet_p3, 6) is not None, "off switch: the old sentence count exactly")
 check("stakes_fit" not in [k for k, _, _ in V8.plan_check_keys()], "off switch: the old plan checks exactly")
 os.environ["BEDTIME_V8G"] = "1"
 check("near miss" in V8.page_map_block(None, 6, [5]) and "big moment" in V8.page_map_block(None, 6, [7]),
