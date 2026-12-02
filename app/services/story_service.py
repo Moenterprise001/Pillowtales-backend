@@ -9118,6 +9118,17 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
                 else:
                     forced.append({"page": expected_pages, "problem": "Weak ending: " + short + ".", "fix": payoff})
                 record["short_final_page"] = short
+        if complete and self._v8_applies(request) and _v8mod.v8g_enabled() and str(request.storyLanguageCode or "en").lower().startswith("en"):
+            # v8g b: the child must have the last moment, not sit and watch (measured on the last two sentences).
+            passive = _v8mod._G().passive_ending(pages[-1], request.childName, getattr(request, "gender", None))
+            if passive:
+                existing = next((t for t in forced if t["page"] == expected_pages), None)
+                if existing:
+                    existing["problem"] += " Also " + passive + "."
+                    existing["fix"] += " " + _v8mod._G().PASSIVE_ENDING_FIX
+                else:
+                    forced.append({"page": expected_pages, "problem": "Weak ending: " + passive + ".", "fix": _v8mod._G().PASSIVE_ENDING_FIX})
+                record["passive_ending"] = passive
         forced = [t for t in forced if t["page"] > early_page]
         forced_pages = {t["page"] for t in forced}
         editor_extra = [t for t in targets if t["page"] not in forced_pages and t["page"] > early_page]

@@ -1088,8 +1088,9 @@ def plan_check_keys() -> list:
     if v8f_enabled():
         keys = [(k, req, PLAN_CHECK_V8F_REPLACE.get(k, d)) for k, req, d in keys] + PLAN_CHECK_KEYS_V8F_EXTRA
     if _G():
-        keys = [(k, req, d.replace("Page 2-6 beat", "Page 2-5 beat").replace("the big near-miss", "the near miss"))
-                for k, req, d in keys]
+        keys = [(k, req, _G().MIDDLE_VARIED if k == "middle_varied"
+                 else d.replace("Page 2-6 beat", "Page 2-5 beat").replace("the big near-miss", "the near miss"))
+                for k, req, d in keys] + list(_G().PLAN_CHECK_EXTRA)
     return keys
 
 

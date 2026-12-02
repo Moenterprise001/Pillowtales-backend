@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Iterable
 
-V8G_BUILD = "bedtime_v8g=20261202"
+V8G_BUILD = "bedtime_v8g=20261202b"  # b: plan checks for stakes/middle/final moment; passive-ending check
 
 
 def switch_on() -> bool:
@@ -96,8 +96,8 @@ def recipe_block(age: Any) -> str:
 
 1. ALWAYS (never broken):
 - Safe to copy: the child never does anything a listener could copy and get hurt doing (no climbing on roofs, ledges
-  or stacked furniture; no jumping or leaping off rocks, walls or furniture; no hot water, stoves, fire, sharp tools or
-  medicines; no going off alone at night). The child
+  or stacked furniture; no climbing ladders; no jumping or leaping off rocks, walls or furniture; no hot water, stoves,
+  fire, sharp tools or medicines; no going off alone at night). The child
   keeps a safe distance from dangerous wild animals. Story creatures and magic may do impossible things.
 - Bedtime-sized trouble: {_SAFE[b]}; nothing is wrecked or lost for ever, nobody is hurt, nobody is left frightened.
 - Only family the parent added; never invent a mum, dad, grandparent, sibling, aunt, uncle or cousin.
@@ -274,6 +274,49 @@ def editor_age_standard(text: str) -> str:
     for word in V8._MORAL_WORDS_OFF_LISTS:
         text = text.replace(word + ",", ",").replace(word + ".", ".")
     return text
+
+
+# ---------------------------------------------------------------------------
+# v8g b (2 Dec 2026, from the first live checks): the writer was told, and still ended with "Emily sat under her giant
+# yellow umbrella, watching the finished night sky" and "Esmy sat on the soft velvet cushion mats and smiled". The
+# plan already let a side character do the last action, and stakes came from an unrelated clock ("the garden gates
+# will lock" in a story about kittens napping). Checked in the plan, and the ending checked by the code (no AI).
+# ---------------------------------------------------------------------------
+
+PLAN_CHECK_EXTRA = [
+    ("stakes_fit", True, "What goes wrong if the child fails (stakes and stake_sign) comes straight out of the Page 1 problem "
+                         "and the big idea, not from an unrelated clock, gate, rule or deadline added only to make it urgent."),
+    ("child_final_moment", True, "In final_image the child does or says something active at the very end (a cheer, a laugh, a "
+                                 "line, a choice, a reward taken); the child is not only sitting, watching, smiling or grinning while "
+                                 "a side character does the last action."),
+]
+MIDDLE_VARIED = ("The Page 3, 4 and 5 beats are three different kinds of event (a try that goes wrong, a surprise that changes "
+                 "the problem, the near miss); none repeats an action from an earlier beat (the same jump, chase, fall, stuck "
+                 "object or failed try again), and none is a random accident (a gust of wind, a fog, a slip) unconnected to the big idea.")
+
+_PASSIVE_VERBS = r"(?:sat|sits|sitting|watched|watches|watching|smiled|smiles|grinned|grins|waved|waves|rested|rests|lay|yawned|looked\s+on|looked\s+up\s+at)"
+
+
+def passive_ending(text: str, child_name: str, gender: Any = None) -> Any:
+    """The child only sits, watches or smiles in one of the last two sentences (measured, no AI). Returns the reason or None."""
+    from app.services import story_v8 as V8
+    name = str(child_name or "").strip()
+    subjects = [re.escape(name)] if name else []
+    g = str(gender or "").strip().lower()
+    subjects += ["She"] if g in {"girl", "female", "f"} else ["He"] if g in {"boy", "male", "m"} else ["She", "He"]
+    if not subjects:
+        return None
+    pattern = re.compile(r"^(?:Then |And |Finally,? |Now )?(?:" + "|".join(subjects) + r")\s+" + _PASSIVE_VERBS + r"\b")
+    for sentence in V8.sentences_of(text)[-2:]:
+        s = sentence.strip().lstrip("\"'\u201c\u2018")
+        if pattern.match(s):
+            return f'the child only sits or watches at the end ("{s[:90]}")'
+    return None
+
+
+PASSIVE_ENDING_FIX = ("End with the child's own final moment: the child does or says something (a cheer, a laugh, a line of "
+                      "dialogue, a choice, a reward taken), not only sitting, watching, smiling or waving. Then one or two calm, "
+                      "warm lines that echo Page 1. Keep the same events; add nothing new.")
 
 
 def final_page_min(target_min: Any) -> int:

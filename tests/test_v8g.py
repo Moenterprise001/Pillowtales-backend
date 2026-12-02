@@ -77,6 +77,25 @@ check("drift off" not in recipe and "Never end on sleep" in recipe and "ready fo
       "not sleepy: no 'ready for sleep' ending (Moon Roll)")
 check("sparkling" in recipe and "sparkled" in recipe, "the worn-out words list is back (sparkled, sparkling)")
 check("no jumping or leaping off rocks" in recipe, "safe to copy: no leaping off rocks (Moon Roll)")
+check("no climbing ladders" in recipe, "safe to copy: no climbing ladders (Sky Paints)")
+# v8g b: plan checks and the passive-ending check
+keys = {k: (req, d) for k, req, d in V8.plan_check_keys()}
+check(keys.get("stakes_fit", (False,))[0] is True and "unrelated clock" in keys["stakes_fit"][1],
+      "plan check: stakes must come from the Page 1 problem (not an unrelated clock)")
+check(keys.get("child_final_moment", (False,))[0] is True, "plan check: the child has an active final moment")
+check("random accident" in keys["middle_varied"][1] and "stuck" in keys["middle_varied"][1],
+      "plan check: the middle never repeats an action or uses a random accident")
+check(bool(G.passive_ending("Old Toby painted a moon. Emily sat under her giant yellow umbrella, watching the sky.", "Emily", "girl")),
+      "ending check: 'Emily sat ... watching' is sent back")
+check(bool(G.passive_ending("Esmy sat on the soft mats and smiled. The kitten purred in its sleep.", "Esmy", "girl")),
+      "ending check: the child sitting and smiling in the second-last sentence is sent back")
+check(G.passive_ending("Chester polished the leaf. Zoe laughed, sitting back on her log, happy.", "Zoe", "girl") is None,
+      "ending check: an active final moment ('Zoe laughed, sitting back') is kept")
+check(G.passive_ending("The garden was calm. Emily cheered as the rocket flew.", "Emily", "girl") is None,
+      "ending check: a cheering child is kept")
+os.environ["BEDTIME_V8G"] = "0"
+check("stakes_fit" not in [k for k, _, _ in V8.plan_check_keys()], "off switch: the old plan checks exactly")
+os.environ["BEDTIME_V8G"] = "1"
 check("near miss" in V8.page_map_block(None, 6, [5]) and "big moment" in V8.page_map_block(None, 6, [7]),
       "a one-page rewrite still gets that page's job")
 

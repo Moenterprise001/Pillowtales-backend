@@ -59,6 +59,7 @@ async def one(kw):
     req = GenerateStoryRequest(userId="live-check", calmLevel="calm", **kw)
     t = time.time()
     first = await svc.generate_story_first_page(req, None)
+    svc.freshen_page_one_names(req, first)  # as the app's story route does (swaps overused names like Barnaby)
     t1 = time.time()  # Page 1 is on screen; the parent starts reading
     await svc.complete_story_background(request=req, user_id="live-check", story_id="live-check", title=first["title"],
                                         current_pages=first["pages"], companion=None,
