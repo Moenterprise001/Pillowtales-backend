@@ -853,7 +853,7 @@ def plan_page_focus_block(plan: Optional[dict], next_page_number: int, batch_cou
         ("- This is the final page: show the happy result, use the callback and land on the final image." if _v8() else
          "- This is the final page: deliver the planned answer, close every listed thread, use the callback and land on the final image.")
     )
-    precedence = ("\n" + (_v8().PLAN_PRECEDENCE_V8 if _v8() else V5_PLAN_PRECEDENCE)) if prompts_v5_enabled() else ""
+    precedence = ("\n" + (_v8().plan_precedence() if _v8() else V5_PLAN_PRECEDENCE)) if prompts_v5_enabled() else ""
     return "THIS PAGE'S JOB FROM THE LOCKED PLAN:\n" + "\n".join(lines) + "\n" + tail + precedence + "\n"
 
 

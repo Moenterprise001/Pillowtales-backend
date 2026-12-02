@@ -45,8 +45,8 @@ def v8e_enabled() -> bool:
     return v8d_enabled() and Q.bedtime_switch_on("BEDTIME_V8E")
 
 
-V8F_BUILD = "bedtime_v8f=20261201"  # 29 Nov: the planner names the last laugh; 1 Dec: close first, never a replay
-V8F_RUBRIC = "v8f-20261128"
+V8F_BUILD = "bedtime_v8f=20261202"  # 29 Nov: last laugh; 1 Dec: close first; 2 Dec: the big moment is on Page 7
+V8F_RUBRIC = "v8f-20261202"
 
 
 def v8f_enabled() -> bool:
@@ -71,15 +71,18 @@ def current_rubric() -> str:
 # 10 stories: 7 of 10 ended with the child sitting quietly, sharing a warm treat or watching ("Emily sat beside Gumble
 # in the sunny window. They shared a warm slice..."), and every recent age-8 last page was under its length. The old
 # Page 7 rule offered "a last laugh, a warm image, or the refrain"; the writer nearly always took "a warm image".
+# 2 Dec 2026 (owner: "it doesn't feel like a proper ending"): in 13 of 14 stories the child's idea had already worked
+# on Page 6, so Page 7 was aftermath plus a sidekick's joke while the child watched. The big moment now lands on Page 7.
 V8F_FINAL_PAGE = (
-    "- Page {final}: the PAYOFF page, in this order.\n"
-    "  1. CLOSE THE STORY FIRST: show the thing the child wanted on Page 1 actually happening, on the page (for example\n"
-    "     only: the parade marches, the dragon flies home), and the problem plainly over.\n"
-    "  2. Then ONE LAST DELIGHT, the best moment of the page: a surprise, a last laugh, or an earlier joke coming back\n"
-    "     with a NEW twist. It must be something that has NOT happened before in this story: never the same action\n"
-    "     replayed (if the sidekick crashed into the drum earlier, he does not crash into it again). Use the plan's\n"
-    "     payoff if it names one. Make it from characters and things already in the story.\n"
-    "  It happens at the story's own time of day and does not need to be bedtime or sleepy.\n"
+    "- Page {final}: the BIG MOMENT, in this order.\n"
+    "  1. IT WORKS: the child's idea from Page {prev} succeeds, here on this page, and what the child wanted on Page 1\n"
+    "     actually happens (for example only: the parade marches, the dragon flies home). This is the most exciting\n"
+    "     moment of the story, and the child is at the centre of it.\n"
+    "  2. Then ONE LAST DELIGHT that only happens because of what the child did: a surprise, a laugh or a reward, made\n"
+    "     from characters and things already in the story. It has NOT happened before in this story (never the same\n"
+    "     action replayed). Use the plan's payoff if it names one.\n"
+    "  The child is in the final lines: what the child does, says or gets. A side character may share the moment but never\n"
+    "  takes it over while the child watches. It happens at the story's own time of day and need not be sleepy.\n"
     "- Never end on the child only sitting, resting or watching, or on sharing a snack or warm drink (unless that food\n"
     "  was the story's big idea). A quiet moment may come after the delight, never instead of it.\n"
     "- Page {final} is a full page: at least as long as the pages before it."
@@ -87,17 +90,15 @@ V8F_FINAL_PAGE = (
 # 1 Dec 2026: "Emily and the Ribbon Parade" replayed the Page 3 gag (the hound crashes into the bass drum) as its
 # ending, and the story never showed the parade it was all about. The payoff now closes the story first, and the
 # delight must be new, not a replay.
-V8F_PLAN_FINAL = ("- final_image: the PAYOFF, written as the actual moment, not a picture, in one or two sentences: first the\n"
-                  "  Page 1 want fulfilled on the page, then exactly what HAPPENS that makes the listener laugh or gasp with joy:\n"
-                  "  a surprise, a last laugh, or an earlier joke with a NEW twist. It must be something that has not happened\n"
-                  "  earlier in the story, never the same action replayed. Build it from characters and things already in the\n"
-                  "  story, at the story's own time of day. The form, not the content (never reuse it): \"<the want fulfilled>;\n"
-                  "  then <sidekick> does <something new that only makes sense because of what happened earlier>, and <the funny\n"
-                  "  result>.\" Never the child only sitting, resting, watching or sharing a snack, and never a description of a scene.")
-EDITOR_V8F = """- The last page: flag it if it does not first show the Page 1 want fulfilled; if its last delight replays an
-  action that already happened earlier in the story (the same crash, the same trick, the same line); if it has no last
-  delight, or the planned payoff is missing or reduced to a closing line; or if it ends with the child only sitting,
-  resting, watching or sharing a snack. Fix by closing the story, then writing a NEW twist from things already in it.
+V8F_PLAN_FINAL = ("- final_image: the Page 7 BIG MOMENT, written as what happens, in one or two sentences: the child's idea works\n"
+                  "  and the Page 1 want comes true, then one last delight (a surprise, a laugh or a reward) that only happens\n"
+                  "  because of what the child did. The child is at the centre of it, not a side character. It has not happened\n"
+                  "  earlier in the story, at the story's own time of day. Never the child only sitting, resting, watching or\n"
+                  "  sharing a snack, and never a description of a scene.")
+EDITOR_V8F = """- The last page: flag it if the child's idea had already fully worked before it, so the last page is only
+  aftermath (fix the page before it to end just before success, and move the success here); if it does not show the
+  Page 1 want coming true; if the last moment belongs to a side character while the child watches; if its last delight
+  replays an earlier action or is missing; or if it ends with the child only sitting, resting, watching or sharing a snack.
 """
 
 
@@ -440,7 +441,7 @@ def story_rules_block(request: Any, moral_requested: bool, moral: Any) -> str:
     )
     return f"""STORY RULES (each stated once):
 - THEME: "{theme}" is a real promise. Its central subject is literally in the story, affects the plot and meets the child early.
-- THE CHILD SOLVES IT: the child's own idea or action causes the solution on Page 6. Helpers may help or get it funnily
+- THE CHILD SOLVES IT: the child's own idea or action causes the solution {"(it starts on Page 6 and works on Page 7)" if v8f_enabled() else "on Page 6"}. Helpers may help or get it funnily
   wrong; no adult, helper, magic, gift or luck solves it for the child.{V8E_CHILD_IN_CHARGE if v8e_enabled() else ""}
 - PLANT AND PAY OFF: the thing the child uses to solve it is seen by Page 2. Nothing the child needs at the climax
   appears for the first time there. Every set-up that is made to look important pays off.
@@ -496,6 +497,15 @@ DEFAULT_PAGE_MAP = {
     6: "The child solves it with their own idea, using what was seen earlier; every question is answered on this page.",
     7: "The happy result of what the child did, a callback, and a satisfying final moment.",
 }
+V8F_PAGE_MAP = {
+    6: "The child's own idea, using what was seen earlier: the child puts it into action; every other question is answered. "
+       "The page ends just before it works.",
+    7: "It works: the big moment. The Page 1 want comes true with the child at the centre, then one last delight.",
+}
+
+
+def _page_map_text(p: int) -> str:
+    return V8F_PAGE_MAP[p] if (p in V8F_PAGE_MAP and v8f_enabled()) else DEFAULT_PAGE_MAP[p]
 
 
 def page_map_block(plot_shape: Optional[str], age: Any, pages: Iterable[int]) -> str:
@@ -509,10 +519,10 @@ def page_map_block(plot_shape: Optional[str], age: Any, pages: Iterable[int]) ->
         lines.append("  Spread it across Pages 2-5 so each page is a new step, with the big moment (the most exciting point) on Page 4 or 5.")
         for p in pages:
             if p in (6, 7):
-                lines.append(f"- Page {p}: {DEFAULT_PAGE_MAP[p]}")
+                lines.append(f"- Page {p}: {_page_map_text(p)}")
     else:
         for p in pages:
-            lines.append(f"- Page {p}: {DEFAULT_PAGE_MAP[p]}")
+            lines.append(f"- Page {p}: {_page_map_text(p)}")
     return "\n".join(lines)
 
 
@@ -523,10 +533,13 @@ _OLD_FINAL_PAGE = """- Page {final}: the happy result of what the child did, a c
 
 
 def ending_block(final_page: int = 7) -> str:
+    prev_line = (f"- Page {final_page - 1}: the child's own idea goes into action, using something seen earlier, and every other question\n"
+                 f"  is answered on the page, including any hidden explanation. The page ends just before it works.\n"
+                 if v8f_enabled() else
+                 f"- Page {final_page - 1}: the child's own act solves it, and every question raised is answered on the page, including any\n"
+                 f"  hidden explanation.\n")
     return f"""ENDING:
-- Page {final_page - 1}: the child's own act solves it, and every question raised is answered on the page, including any
-  hidden explanation.
-{V8F_FINAL_PAGE.format(final=final_page) + chr(10) if v8f_enabled() else _OLD_FINAL_PAGE.format(final=final_page)}- Page {final_page} adds nothing new: no new character, task, place, clue or problem, and no explanation that belongs on Page {final_page - 1}.
+{prev_line}{V8F_FINAL_PAGE.format(final=final_page, prev=final_page - 1) + chr(10) if v8f_enabled() else _OLD_FINAL_PAGE.format(final=final_page)}- Page {final_page} adds nothing new: no new character, task, place, clue or problem, and no explanation that belongs on Page {final_page - 1}.
 - The story is complete: no cliffhanger and no "another adventure was waiting". It should be an ending a child loves
   enough to ask for PillowTales again tomorrow.
 - Never end on a summary of feelings ("felt very proud", "was ready for anything") and never explain the lesson.
@@ -746,10 +759,10 @@ PAGE 1 (FIXED):
 
 PLAN FIELDS (each idea once; {none_ok}):
 - opening_question: the want, question or problem Page 1 raises, in one sentence.
-- answer_to_opening_question: how it is answered. It is answered on Page 6.
+- answer_to_opening_question: how it is answered. {"It is answered on Page 7, when the child's idea works." if v8f_enabled() else "It is answered on Page 6."}
 - hidden_explanation: the truth behind any mystery, revealed aloud in a Page 2-6 beat.
 - stakes: what goes wrong if the child fails. stake_for_child: who the child would let down or what they would miss,
-  in words a child feels (a friend left waiting, a promise broken, a party that will not happen). stake_sign: a visible
+  in words a child feels (a friend left waiting, {"a pet that can't get home" if v8f_enabled() else "a promise broken"}, a party that will not happen). stake_sign: a visible
   sign that the loss is coming closer, seen by Page 3 (not fading, dimming or going cold).
 - beats: exactly six strings, for Pages 2-7, 1-2 sentences each. Each beat starts with a NEW event that changes the
   situation, made from the characters and things already in the story; no beat only describes, gets ready or repeats
@@ -757,7 +770,7 @@ PLAN FIELDS (each idea once; {none_ok}):
 - setback: the big moment, where it comes closest to going wrong.
 - solution_key: the one object, habit, skill or clue the child uses on Page 6 (the outline's solution);
   solution_planted_page: 1 or 2, where the listener first sees it.
-- childs_decisive_act: what the child does on Page 6 with the solution_key; the child's own idea. {_ACT_BY_BAND[b]}{V8E_SOLUTION_WORKS if v8e_enabled() else ""}
+- childs_decisive_act: what the child does {"with the solution_key: it starts on Page 6 and works on Page 7" if v8f_enabled() else "on Page 6 with the solution_key"}; the child's own idea. {_ACT_BY_BAND[b]}{V8E_SOLUTION_WORKS if v8e_enabled() else ""}
 - callback_detail: a Page 1 detail that returns on Page 7.
 {V8F_PLAN_FINAL if v8f_enabled() else "- final_image: the last image: happy and satisfying, at the story's own time of day."}
 - threads_to_close: every open question; each is answered in a specific Page 2-6 beat.
@@ -779,12 +792,12 @@ PLAN RULES:
 {TROPE_BANS_V8}
 
 {Q.pronoun_block(request)}{(Q.comfort_theme_block(request) + chr(10) + chr(10)) if Q.comfort_theme_block(request) else ""}SELF-CHECK BEFORE ANSWERING (fix the plan if any answer is "no"):
-1. Does the child's own act on Page 6 solve it?
+1. {"Does the child's own idea, started on Page 6, make it work on Page 7?" if v8f_enabled() else "Does the child's own act on Page 6 solve it?"}
 {V8E_SELF_CHECK if v8e_enabled() else ""}2. Is the solution_key seen on Page 1 or in the Page 2 beat?
 2b. Does the story stay within the FEW THINGS budget, with nothing new added after Page 2?
 3. Is every question answered in a Page 2-6 beat?
 4. Is everything consistent with Page 1?
-5. Is Page 7 only the happy result, with nothing new?{(chr(10) + "6. Does the decisive act show the moral without anyone stating it?") if moral_requested else ""}
+5. {"Does the big moment (it works, the want comes true) happen on Page 7, with the child at the centre and nothing new added?" if v8f_enabled() else "Is Page 7 only the happy result, with nothing new?"}{(chr(10) + "6. Does the decisive act show the moral without anyone stating it?") if moral_requested else ""}
 {avoid_block}
 """
 
@@ -802,7 +815,7 @@ def plan_spine_block(plan: Optional[dict]) -> str:
     lines = [
         "LOCKED STORY PLAN (private notes; follow them and never quote them):",
         f"- The want: {plan.get('opening_question')}",
-        f"- Answered on Page 6: {plan.get('answer_to_opening_question')}",
+        f"- Answered on Page {7 if v8f_enabled() else 6}: {plan.get('answer_to_opening_question')}",
     ]
     if _real(plan.get("hidden_explanation")):
         lines.append(f"- Hidden explanation (reveal it on the page by Page 6): {plan.get('hidden_explanation')}")
@@ -813,7 +826,8 @@ def plan_spine_block(plan: Optional[dict]) -> str:
     lines.append(f"- Big moment: {plan.get('setback')}")
     if _real(plan.get("solution_key")):
         lines.append(f"- The solution: {plan.get('solution_key')} (first seen on Page {plan.get('solution_planted_page') or 2})")
-    lines.append(f"- The child's own act on Page 6: {plan.get('childs_decisive_act')}")
+    lines.append(("- The child's own idea (put into action on Page 6, works on Page 7): " if v8f_enabled() else "- The child's own act on Page 6: ")
+                 + f"{plan.get('childs_decisive_act')}")
     for key, label in (("signature_delight", "Funny thing that returns"), ("comic_trait", "Comic trait"),
                        ("child_flaw", "The child's flaw")):
         if _real(plan.get(key)):
@@ -825,10 +839,22 @@ def plan_spine_block(plan: Optional[dict]) -> str:
     return "\n" + "\n".join(lines) + "\n" + beats + "\n"
 
 
-PLAN_PRECEDENCE_V8 = (
+PLAN_PRECEDENCE_V8_OLD = (
     "- If a beat clashes with the story rules (Page 6: the child's own act solves it and every question is answered; "
     "Page 7: only the happy result), follow the rules and adjust the beat."
 )
+PLAN_PRECEDENCE_V8F = (
+    "- If a beat clashes with the story rules (Page 6: the child's idea goes into action and every other question is "
+    "answered; Page 7: it works, the want comes true with the child at the centre, then one last delight), follow the "
+    "rules and adjust the beat."
+)
+
+
+def plan_precedence() -> str:
+    return PLAN_PRECEDENCE_V8F if v8f_enabled() else PLAN_PRECEDENCE_V8_OLD
+
+
+PLAN_PRECEDENCE_V8 = PLAN_PRECEDENCE_V8_OLD  # kept for imports; use plan_precedence()
 
 
 def structural_plan_issues(plan: Any, request_for_family: Any = None, page_one: str = "") -> List[tuple]:
@@ -883,8 +909,17 @@ PLAN_CHECK_KEYS_V8E_EXTRA = [
 ]
 
 
+PLAN_CHECK_V8F_REPLACE = {
+    "child_causes_solution": "The Page 6 and Page 7 beats show the child's own idea causing the outcome; no adult, helper, creature, magic, luck or coincidence fixes, rescues or finishes it.",
+    "page7_result_only": "The Page 7 beat is the big moment: the child's idea works there and the Page 1 want comes true with the child at the centre (not already finished on Page 6), then one last delight; nothing new (character, place, task or clue) arrives.",
+}
+
+
 def plan_check_keys() -> list:
-    return PLAN_CHECK_KEYS_V8 + (PLAN_CHECK_KEYS_V8E_EXTRA if v8e_enabled() else [])
+    keys = PLAN_CHECK_KEYS_V8 + (PLAN_CHECK_KEYS_V8E_EXTRA if v8e_enabled() else [])
+    if v8f_enabled():
+        keys = [(k, req, PLAN_CHECK_V8F_REPLACE.get(k, d)) for k, req, d in keys]
+    return keys
 
 
 def plan_check_schema() -> dict:
@@ -939,10 +974,9 @@ EDITOR_READ_ALOUD_V8D = """- Read every page aloud as a parent would, at bedtime
 
 EDITOR_CHECKLIST_V8 = """- Momentum (most important): flag ANY page where nothing new happens, that mostly describes scenery or getting ready,
   or that repeats the previous page in new words. Its fix must name the new event that should happen there.
-- The child's own idea or action solves it on Page 6, using something seen by Page 2; nothing needed at the climax
+- The child's own idea or action solves it {CLIMAX_PAGES}, using something seen by Page 2; nothing needed at the climax
   appears for the first time there. No helper, adult, magic or luck solves it.
-- Every question and thread is answered by Page 6. Page 7 is the happy result, a callback and a satisfying final
-  moment, with nothing new and no cliffhanger.
+- {LAST_PAGE_LINE}
 - Excitement: the story has real adventure for this age and a big moment where it nearly goes wrong. Flag a flat,
   safe-all-the-way story as much as a frightening, graphic or cruel one.
 - The child never touches a dangerous wild animal (snarling, cornered or hurt); friendly, magical or tame creatures are fine.
@@ -992,10 +1026,12 @@ SCORE_CRITERIA_V8E = [
 
 
 SCORE_CRITERIA_V8F = [
-    (key, ("The ending: the happy result of the child's act and ONE LAST DELIGHT on the final page (a surprise, a last laugh, "
-           "or the callback with a twist), complete with no cliffhanger, not sleepy. An ending that just stops, or ends with "
-           "the child only sitting, resting, watching or sharing a snack, scores 7 at most; a last page clearly shorter "
-           "than the others scores 8 at most.") if key == "satisfying_ending" else desc)
+    (key, ("The ending: the big moment lands on the final page (the child's idea works there and the Page 1 want comes "
+           "true, with the child at the centre), then one last delight that comes from what the child did; complete, no "
+           "cliffhanger, not sleepy. If everything was already solved before the final page, so it is only aftermath, or "
+           "the last moment belongs to a side character while the child watches, this scores 7 at most. An ending that just "
+           "stops, or ends with the child only sitting, resting, watching or sharing a snack, scores 7 at most; a last page "
+           "clearly shorter than the others scores 8 at most.") if key == "satisfying_ending" else desc)
     for key, desc in SCORE_CRITERIA_V8E
 ]
 
@@ -1011,12 +1047,24 @@ def final_page_short(text: str, min_words: Any) -> Optional[str]:
     return f"the last page has {words} words; it needs at least {need}" if need and words < need else None
 
 
+def _editor_core() -> str:
+    if v8f_enabled():
+        climax = "(it starts on Page 6 and works on Page 7)"
+        last = ("Every other question and thread is answered by Page 6. Page 7 is the big moment: the child's idea works and\n"
+                "  the want comes true, then one last delight, with nothing new and no cliffhanger.")
+    else:
+        climax = "on Page 6"
+        last = ("Every question and thread is answered by Page 6. Page 7 is the happy result, a callback and a satisfying final\n"
+                "  moment, with nothing new and no cliffhanger.")
+    return EDITOR_CHECKLIST_V8.replace("{CLIMAX_PAGES}", climax).replace("{LAST_PAGE_LINE}", last)
+
+
 def editor_checklist() -> str:
     if v8f_enabled():
-        return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + EDITOR_V8F + EDITOR_CHECKLIST_V8
+        return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + EDITOR_V8F + _editor_core()
     if v8e_enabled():
-        return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + EDITOR_CHECKLIST_V8
-    return (EDITOR_READ_ALOUD_V8D + EDITOR_CHECKLIST_V8) if v8d_enabled() else EDITOR_CHECKLIST_V8
+        return EDITOR_READ_ALOUD_V8D + EDITOR_V8E + _editor_core()
+    return (EDITOR_READ_ALOUD_V8D + _editor_core()) if v8d_enabled() else _editor_core()
 
 
 def score_criteria() -> list:
@@ -1053,11 +1101,13 @@ SCORE_RESPONSE_SCHEMA_V8 = {
 # ---------------------------------------------------------------------------
 
 def adjust_review_prompt(prompt: str) -> str:
+    by_end = ("- By the end (the child's idea works on Page 7), " if v8f_enabled()
+              else "- By the end (answered on Page 6, shown on Page 7), ")
     return (
         prompt
         .replace("includes a brief settled afterglow, not simply a stopped scene.",
                  "ends on a happy, satisfying final moment, not simply a stopped scene. It does not need to be sleepy or set at bedtime.")
         .replace("interchangeable bedtime paragraph", "interchangeable ending paragraph")
         .replace("- Page 7 must answer or fulfil the wish, question, promise, relationship need, or problem introduced on Page 1.",
-                 "- By the end (answered on Page 6, shown on Page 7), the wish, question, promise, relationship need, or problem introduced on Page 1 is answered or fulfilled.")
+                 by_end + "the wish, question, promise, relationship need, or problem introduced on Page 1 is answered or fulfilled.")
     )

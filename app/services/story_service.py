@@ -4421,8 +4421,13 @@ OUTPUT RULES:
         expected_count: int,
         request: Optional[GenerateStoryRequest] = None,
         start_page_number: Optional[int] = None,
+        keep_order: bool = False,
     ) -> list[str]:
         """Normalize and validate a generated continuation page batch.
+
+        keep_order (2 Dec 2026, Bedtime draft only): stop at the first page that fails instead of skipping it, so the
+        pages after it never slide into its place. "The Cloud Dragon's Whistle" lost Pages 3-6 of its draft and the
+        Page 7 ending (with "The End.") was published as Page 3. A page before the last that ends with "The End" also fails.
 
         Phase 11 quality guard: pages 2+ must be real story pages, not
         one-sentence captions. If Gemini returns thin pages, reject the batch so
@@ -4430,6 +4435,7 @@ OUTPUT RULES:
         """
         if not isinstance(pages, list):
             return []
+        raw_pages = [str(p or "") for p in pages]
         processed = self._sanitize_generated_pages(postprocess_story_pages(pages))[:expected_count]
         if request is not None:
             processed = self._sanitize_standard_bedtime_language_pages(request, processed)[:expected_count]
@@ -4448,6 +4454,8 @@ OUTPUT RULES:
                         f"[PERF] canon_generated_page_rejected index={index} "
                         f"reason={leak_reason}"
                     )
+                    if keep_order:
+                        break
                     continue
 
             # Keep the legacy floor for Canon. Standard Bedtime uses an
@@ -4470,6 +4478,8 @@ OUTPUT RULES:
                     f"page={page_number} index={index} "
                     f"reason=space_or_break_before_attribution_comma"
                 )
+                if keep_order:
+                    break
                 continue
 
             min_words = 80 if base_language == "ja" else 50
@@ -4546,11 +4556,20 @@ OUTPUT RULES:
                         f"words={word_count} hard_max={hard_max}"
                     )
 
+            early_end_ok = True
+            if keep_order and request is not None:
+                page_number = (start_page_number or 2) + index - 1
+                raw_text = raw_pages[index - 1] if index <= len(raw_pages) else text
+                if page_number < self._intended_page_count(request) and re.search(r"\bThe End\b[.!]?\s*$", raw_text.strip(), re.IGNORECASE):
+                    early_end_ok = False
+                    print(f"[PERF] bedtime_early_the_end_rejected page={page_number}")
+
             if (
                 word_count >= min_words
                 and sentence_count >= min_sentences
                 and canon_shape_ok
                 and bedtime_shape_ok
+                and early_end_ok
             ):
                 valid_pages.append(text)
             else:
@@ -4559,6 +4578,8 @@ OUTPUT RULES:
                     f"words={word_count} sentences={sentence_count} "
                     f"paragraphs={paragraph_count}"
                 )
+                if keep_order:
+                    break
         return valid_pages
 
     @staticmethod
@@ -5413,7 +5434,8 @@ CANON FINAL PAGE REPAIR — ATTEMPT {generation_attempt}:
                 story_data = self._clean_json_response(response_text)
                 if not isinstance(story_data, dict) or 'pages' not in story_data:
                     raise ValueError("Invalid remaining-pages batch format returned by AI")
-                batch_pages = self._valid_generated_pages(story_data.get('pages', []), batch_count, request=request, start_page_number=next_page_number)
+                batch_pages = self._valid_generated_pages(story_data.get('pages', []), batch_count, request=request, start_page_number=next_page_number,
+                                                          keep_order=bool(lenient_draft))
             except Exception as parse_exc:
                 print(
                     f"[PERF] remaining_pages_batch parse failed "
@@ -5430,6 +5452,7 @@ CANON FINAL PAGE REPAIR — ATTEMPT {generation_attempt}:
                     batch_count,
                     request=request,
                     start_page_number=next_page_number,
+                    keep_order=bool(lenient_draft),
                 )
 
             if len(batch_pages) < batch_count and not (lenient_draft and batch_pages):
@@ -9021,8 +9044,9 @@ Plain prose only. {"The final page must end with exactly: The End." if ending el
             final_min = self._standard_bedtime_page_budget(request.age, 7, request.storyLanguageCode).get("target_min")
             short = None if str(request.storyLanguageCode or "en").lower().startswith("ja") else _v8mod.final_page_short(pages[-1], final_min)
             if short:
-                payoff = ("Make it the payoff page: first show the Page 1 want fulfilled, then add one last delight (a surprise, a last "
-                          f"laugh, or an earlier joke with a NEW twist, never an action replayed from earlier) made from things already in the story, so the page has at least {final_min} words. "
+                payoff = ("Make it the big-moment page: show the child's idea working and the Page 1 want coming true, with the child at "
+                          "the centre, then one last delight (a surprise, a laugh or a reward) that only happens because of what the child did, "
+                          f"never an action replayed from earlier, made from things already in the story, so the page has at least {final_min} words. "
                           "Don't end on the child only sitting, resting, watching or sharing a snack. End with: The End.")
                 existing = next((t for t in forced if t["page"] == expected_pages), None)
                 if existing:
